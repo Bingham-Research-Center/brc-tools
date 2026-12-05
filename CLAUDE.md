@@ -33,12 +33,12 @@ brc_tools/        installable package
   visualize/      planview/timeseries panels; grid.py (brc-wrf seam); figure/curtain/tracer/time-height modules — docs/API-REFERENCE.md
   download/       Synoptic obs script, push_data uploader, HRRR helpers
   api/            external API clients: FlightAware, FR24, Perplexity, Mistral (shared _auth); soundings (IGRA2/Wyoming RAOB) + aqs (EPA AQS bulk), both auth-free
-  radar/          observed radar (not NWP): iem.py (Level-III via Iowa State RIDGE — the route that works for historical cases), nexrad.py (Level-II via MetPy), 4/3-Earth beam geometry
-  satellite/      MODIS context imagery (NASA CMR timing + GIBS corrected reflectance, cached, provenance sidecars); goes.py: GOES ABI L2 over HTTPS with parallax
+  radar/          observed radar: iem.py (Level-III via IEM RIDGE, the route that works for historical cases), nexrad.py (Level-II, MetPy), beam geometry
+  satellite/      MODIS context imagery (CMR timing + GIBS, cached, provenance sidecars); goes.py: GOES ABI L2 with parallax
   utils/          lookups, small helpers, solar (sun times; nights that are one night long)
-  terrain/        D8 catchments, basin floors, perpendicular gate lines on USGS 3DEP; sills, throats, model-grid terrain (optional extra `terrain`, env terrain-2026) — docs/TERRAIN-D8.md, docs/TERRAIN-THROATS.md
-  drainage/       idealised cold-air drainage theory on that geometry (cooling, slope flow, throat hydraulics, basin cascade; numpy only) — docs/DRAINAGE-THEORY.md
-  flow/           idealised stratified flow over that geometry (linear mountain waves on a DEM, layered lee waves, layer hydraulics, pool seiches and soft-boundary response) — docs/FLOW-THEORY.md
+  terrain/        D8 catchments, floors, gate lines, sills, throats, model-grid terrain on USGS 3DEP (extra `terrain`, env terrain-2026) — docs/TERRAIN-D8.md, docs/TERRAIN-THROATS.md
+  drainage/       idealised cold-air drainage theory on that geometry (numpy only) — docs/DRAINAGE-THEORY.md
+  flow/           idealised stratified flow over it (mountain and lee waves, layer hydraulics, pool seiches) — docs/FLOW-THEORY.md
 scripts/          export entry points (run by the brc-data-ops crons) + case studies
 docs/             canonical project docs (see Doc map below)
   walkthroughs/   plain-language per-tool guides + glossary
@@ -56,15 +56,15 @@ figures/          generated output (gitignored)
 - `docs/ENVIRONMENT-SETUP.md` — conda/venv setup · `docs/CROSS-REPO-SYNC.md` — sibling-repo sync protocol
 - `docs/MODIS-CONTEXT-RENDERER.md` — portable NASA CMR/GIBS MODIS timing, rendering, cache, and provenance workflow
 - `docs/nwp/ROADMAP.md` — HRRR/RRFS strategy · `docs/nwp/NWP-SOURCE-MATRIX.md` — per-source download matrix, Herbie versions, what each upgrade bought
-- ops (crontab copy, cron wrappers, env cutover, RRFS rollout, ops backlog) — the `brc-data-ops` repo, not here; the 2026-11-20 hand-off moved there as `docs/HANDOFF-FROM-BRC-TOOLS-2026-11-20.md`
+- ops (crontab, cron wrappers, env cutover, RRFS rollout, backlog `docs/OPS-BACKLOG.md`, products `docs/PRODUCTS.md`) — the `brc-data-ops` repo, not here
 - `docs/WRF-STAGING-STATE-PLAYBOOK.md` — **WRF-staging cold-start SSOT**, summary + full detail in one doc; two-stream draft `docs/WRF-GEFS-NAM-FIELD-MAP.md` (parked)
 - `docs/WRF-FIGURE-ENGINE.md` — dataset-agnostic figure engine (`scripts/wrf_figures.py --config <case.toml>`); per-case TOMLs + run/figure inventory live in the study repo owning the case (all three engines)
-- `docs/WRF-WINDS.md` — winds engine (`scripts/wrf_winds.py`; `/wrf-basin-winds` skill): five `--figure` families + the tslist time–height engine `scripts/wrf_timeheight.py`. **SSOT for `w_exag` and section fill/sign conventions — defer to it, never restate.**
-- `docs/WRF-CONVECTIVE.md` — convective engine (`scripts/wrf_convective.py`; `/wrf-convective` skill), third engine distinct from both above: reflectivity on a real WSR-88D's beam surfaces beside the observed IEM Level-III scan, `meso` family, MetPy parcel/shear products
+- `docs/WRF-WINDS.md` — winds engine (`scripts/wrf_winds.py`; `/wrf-basin-winds`) + tslist time–height engine `scripts/wrf_timeheight.py`. **SSOT for `w_exag` and section fill/sign conventions — defer to it, never restate.**
+- `docs/WRF-CONVECTIVE.md` — convective engine (`scripts/wrf_convective.py`; `/wrf-convective`), distinct from both above: reflectivity on real radar beam surfaces beside the observed scan, `meso`, parcel/shear products
 - `docs/TERRAIN-D8.md` — `brc_tools.terrain`: D8 routing, floors/rims/cuts, gate rules, validation; runs in `terrain-2026` via `scripts/terrain_pipeline.slurm`
-- `docs/TERRAIN-THROATS.md` — the rest of `brc_tools.terrain`: closed depressions, `sill_between`, minimum-cut throats, reach sections, `geo_em` on a `Grid` (and the geogrid seam cell: `LANDMASK` must be 0 or 1), slope limiting, river carving, matching catchments across grids, `[sinks.*]`
-- `docs/DRAINAGE-THEORY.md` — `brc_tools.drainage`: what each closure assumes (surface energy balance, Prandtl, layer drag balance, reduced-gravity hydraulics, the basin cascade); arithmetic on assumptions, never a measurement
-- `docs/FLOW-THEORY.md` — `brc_tools.flow`: linear and layered mountain waves, one-layer hydraulics, trapped-wave criteria, pool seiches and the soft-boundary pool; what each closure assumes
+- `docs/TERRAIN-THROATS.md` — the rest of `brc_tools.terrain`: depressions, sills, minimum-cut throats, reach sections, `geo_em` on a `Grid` (`LANDMASK` must be 0 or 1), slope limiting, river carving, matching catchments across grids, `[sinks.*]`
+- `docs/DRAINAGE-THEORY.md` — `brc_tools.drainage`: what each closure assumes; arithmetic on assumptions, never a measurement
+- `docs/FLOW-THEORY.md` — `brc_tools.flow`: what each closure assumes (mountain waves, hydraulics, trapped waves, seiches)
 - `docs/EVENT-DIAGNOSTICS.md` — `obs.profiles`, `satellite.goes`, `utils.solar`: a past night from stations, GOES LST and the sun
 - `docs/WRF-TRAJECTORIES.md` — `nwp.wrf_trajectories`: offline back/forward trajectories in model-index space
 - `docs/DEFICIT-REFERENCE.md` — the sunset-profile datum for heat-deficit budgets (`nwp.wrf_deficit_reference`), the two-datum error bar and the `theta_ref_*.json` sidecar consumed by brc-voxel-viz
@@ -159,8 +159,8 @@ with no editable install; the failure only surfaces later in `brc-wrf`/`clyfar`.
 - `clyfar` — ozone forecast; imports `brc_tools.download.push_data`.
 - `brc-wrf` — WRF runs; consumes brc-tools staging (`manifest`/`contract` sidecars) + imports `brc_tools.visualize.grid`.
 - `latex-jrl-mjd-mdpiair-2026` — **active** pelican2013 WRF study + manuscript; owns the case TOMLs (`verification/config/figures/`) + run/figure inventory (SSOT for run/figure locations), consumes the brc-tools figure engine.
-- `wrf-nudge-ozone-air2026` — frozen/read-only predecessor of the above; case TOMLs were copied byte-for-byte into the active repo. Do not use.
-- `brc-data-ops` — ops repo (private, 2026-11-21): cron wrappers, the reviewed crontab, ops backlog; runs this tree's export CLIs (see Scope).
+- `wrf-nudge-ozone-air2026` — frozen predecessor of the above. Do not use.
+- `brc-data-ops` — ops repo (private): see Scope.
 - `brc-knowledge` — canonical CHPC infra + validated Slurm run scripts (referenced, not imported).
 - `preprint-clyfar-v0p9` — LaTeX manuscript.
 
