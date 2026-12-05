@@ -107,6 +107,10 @@ Synoptic token until the 2026-08-26 rotation.
 # HRRR waypoint forecast — hourly
 50 * * * * ~/gits/brc-data-ops/cron/run_hrrr_waypoint_push.sh
 
+# HRRR 48 h points — the 00/06/12/18Z runs, since 2026-12-05 (website P13).
+# MST: fires 02:10, 08:10, 14:10, 20:10 UTC. Under MDT move it an hour later.
+10 1,7,13,19 * * * ~/gits/brc-data-ops/cron/run_hrrr_points48_push.sh
+
 # HRRR KVEL crosswind (15-min subh) — hourly
 55 * * * * ~/gits/brc-data-ops/cron/run_hrrr_kvel_crosswind_push.sh
 
