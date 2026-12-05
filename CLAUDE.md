@@ -18,10 +18,10 @@ contract) goes to **brc-data-ops** (`docs/OPS-BACKLOG.md` there), not here.
 
 ## Current focus
 - **pelican2013 manuscript support**: the study (`latex-jrl-mjd-mdpiair-2026`) pins an exact brc-tools SHA — treat `wrf_figures.py`/`wrf_output.py`/`visualize/*` as frozen unless the study repo asks.
-- HRRR/RRFS → BasinWX ingest: four HRRR crons live (wrappers in `brc-data-ops`), **nothing RRFS is exported**; RRFS v1 is fetchable (`NWPSource("rrfs")`). Open website asks (P26, P11, P28): ubair-website `docs/CHPC-INGEST-REPLY-nov21.md`. Status: `docs/nwp/ROADMAP.md`.
+- HRRR/RRFS → BasinWX ingest: four HRRR crons live, all hourly (wrappers in `brc-data-ops`), **nothing RRFS is exported**; RRFS v1 is fetchable (`NWPSource("rrfs")`). The waypoint exporter's `--route`/`--extra-points` (P31) and `--max-fxx 48 --file-prefix` (P13) are built but unscheduled: the website reads them first (brc-data-ops O17–O18). Status: `docs/nwp/ROADMAP.md`.
 - Case-study pipeline (natural language → script → figures): `docs/CASE-STUDY-GUIDE.md`.
 - **WRF-input staging**: GRIB → scratch manifests/contracts for `brc-wrf`. Status, division of labour, cold-start SSOT: `docs/WRF-STAGING-STATE-PLAYBOOK.md`.
-- Next up: P26 once the website declares its keys; `subh` accumulations (no alias yet). Backlog: `WISHLIST-TASKS.md`; ops work goes to brc-data-ops.
+- Next up: P26 (`frame: "earth"` on the surface wind entries; the manifest declares it since 2.5.0); the GEFS weather method for a job outside Clyfar's (P4/P32, brc-data-ops O12; scheduled pushes are ops, `clyfar` and this repo supply the code); `subh` accumulations (no alias yet). Backlog: `WISHLIST-TASKS.md`; ops work goes to brc-data-ops.
 
 ## Repo map
 ```
@@ -134,7 +134,7 @@ today; `FR24_API_KEY` is reserved for the skeleton FlightRadar24 client.
 
 ## Testing
 ```
-python -m pytest -q tests/        # on notchpeak1, wrap in: srun -A lawson-np -p lawson-np -n 4 --mem=16G -t 0:25:00 bash -c '…'
+python -m pytest -q tests/        # on notchpeak1, wrap in: srun -A lawson-np -p lawson-np -n 1 -c 4 --mem=16G -t 0:25:00 bash -c '…'   (-n 4 runs the command four times)
 cd /tmp && python -c "import brc_tools, brc_tools.visualize.grid"   # editable install present?
 ```
 Use the dedicated **`brc-tools-2026`** env (crons + manuscript pin run on it; never upgrade
@@ -146,6 +146,9 @@ with no editable install; the failure only surfaces later in `brc-wrf`/`clyfar`.
 
 ## Agent mechanics on CHPC
 - **Worktrees**: `~/gits/brc-tools-wt/<name>` (`git worktree add … -b <branch> --no-track origin/main`). A sandboxed shell cannot write there: use Edit/Write, or run unsandboxed. The editable install points at `~/gits/brc-tools`, so in a worktree a bare `pytest` or `python scripts/x.py` runs the *cron tree's* code: use `python -m pytest`, `PYTHONPATH=$PWD`.
+- **Removing a worktree**: `git worktree remove` can stop at "Directory not empty"; `rm -rf` the directory, then `git worktree prune`.
+- **Rehearse an exporter without uploading** on a compute node (`srun`, they reach AWS): omit `--upload`, `--output-dir /scratch/general/vast/$USER/…`, then diff the file against the cron's copy in `~/.cache/brc-tools/basinwx/`.
+- **A website field or file name is the manifest's**: read `DATA_MANIFEST.json` in the `ubair-website` checkout (`dev`) for exact names, units and schedules before adding or renaming one.
 - **Pulling the cron tree**: a pull touching `.claude/skills` stops part-way in the sandbox; pull outside it, with the owner's OK, not at :45–:59.
 - **`gh issue view N`** and `gh pr edit` die on a Projects-classic error: add `--json title,body,comments`, or `gh api -X PATCH …/pulls/N -F body=@file`. `gh pr merge` needs `--admin` — the owner's call. "Close #N" in a PR body closes #N on merge; write it only when meant.
 - **`crontab -l`** (notchpeak1) and SLURM need the sandbox off. The crontab is the truth; `brc-data-ops/crontab/notchpeak1.crontab` copies it. It runs in **Mountain time** (no `CRON_TZ`): `45 0` is 07:45 UTC in winter.
