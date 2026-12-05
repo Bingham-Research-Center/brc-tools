@@ -111,10 +111,14 @@ def build_waypoint_payload(
     field_specs: dict[str, dict[str, object]] | None = None,
     route: str | None = None,
     extra_points: Mapping[str, Sequence[str]] | None = None,
+    exclude: Sequence[str] = (),
 ) -> dict[str, object]:
     """Serialise a HRRR dataset into the BasinWX waypoint-forecast JSON shape.
 
-    ``stations`` holds the group's members in group order. ``extra_points`` adds
+    ``stations`` holds the group's members in group order, less any in ``exclude``:
+    a group serves figures and case studies too, and a reader of this file may not
+    want every member (an id that is not in the group is an error, not a no-op).
+    ``extra_points`` adds
     places that are not on the group's line: a mapping of route label to waypoint ids
     (any waypoint in ``lookups.toml``, landmarks included, since nothing here needs a
     paired station). They follow the group, in the order given. Every station then
@@ -128,7 +132,13 @@ def build_waypoint_payload(
     if group_cfg is None:
         raise ValueError(f"Unknown waypoint group {group!r}")
     all_waypoints = lookups.get("waypoints", {})
-    members = _routed_members(group_cfg, all_waypoints, route, extra_points or {})
+    not_members = sorted(set(exclude) - set(group_cfg))
+    if not_members:
+        raise ValueError(f"exclude names waypoints that are not in {group!r}: {not_members}")
+    kept = [name for name in group_cfg if name not in set(exclude)]
+    if not kept:
+        raise ValueError(f"exclude leaves no station of {group!r}")
+    members = _routed_members(kept, all_waypoints, route, extra_points or {})
 
     specs = field_specs or FIELD_SPECS
     init_utc = _ensure_utc(init_time)

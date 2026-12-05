@@ -167,6 +167,27 @@ def test_extra_points_that_cannot_be_drawn_are_refused(basin_dataset, kwargs, me
         _build(basin_dataset, **kwargs)
 
 
+def test_exclude_drops_a_member_from_the_file_and_keeps_the_order(basin_dataset):
+    ids = [s["id"] for s in _build(basin_dataset, exclude=["little_red_fox"])["stations"]]
+    assert len(ids) == 13 and "little_red_fox" not in ids
+    assert ids[4:6] == ["duchesne", "myton"]                    # its neighbours close up
+    routed = _build(
+        basin_dataset, exclude=["little_red_fox"], route="us40",
+        extra_points={"off_highway": OFF_HIGHWAY},
+    )["stations"]
+    assert [s["route"] for s in routed] == ["us40"] * 13 + ["off_highway"] * 4
+
+
+@pytest.mark.parametrize(
+    "exclude, message",
+    [(["little_red_foxx"], "not in 'us40_dense'"), (["altamont"], "not in 'us40_dense'")],
+)
+def test_exclude_of_a_name_that_is_not_in_the_group_is_an_error(basin_dataset, exclude, message):
+    # A typo would otherwise send the station for ever without a word.
+    with pytest.raises(ValueError, match=message):
+        _build(basin_dataset, exclude=exclude)
+
+
 # --- the exporter's command line ------------------------------------------------
 
 

@@ -146,6 +146,9 @@ return is left out of the file, never sent as nulls. A run is about 2.8 MB with 
 cron does not ask for yet, each waiting on the website:
 - A station's `name` is its `name` in `lookups.toml` when it has one (`split_mountain` is
   shown as Jensen), else its id in title case (P30).
+- `--exclude little_red_fox` leaves a group member out of the file; the group is unchanged
+  for figures and case studies. The cron sets it (JRL, 2026-12-05: a RAWS site, not a place
+  people know, with no readings on the site).
 - `--route us40 --extra-points off_highway=altamont,neola,tabiona,bonanza` appends places
   off the group's line and writes `route` on every station (P31). The website draws every
   station of the file as one line along US-40, so it must read `route` on both hosts first.

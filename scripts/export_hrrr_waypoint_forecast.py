@@ -79,6 +79,16 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="ID[,ID...]",
+        help=(
+            "Group members to leave out of the file (the group itself is unchanged), "
+            "e.g. little_red_fox. Repeatable"
+        ),
+    )
+    parser.add_argument(
         "--init-time",
         default=None,
         help="Optional HRRR init time (YYYY-MM-DD HH); defaults to latest available",
@@ -183,6 +193,7 @@ def main() -> int:
             region=args.region,
             route=args.route,
             extra_points=extra_points,
+            exclude=[name.strip() for spec in args.exclude for name in spec.split(",") if name.strip()],
         )
     except Exception as exc:
         LOG.error("HRRR waypoint forecast build failed: %s", exc)
