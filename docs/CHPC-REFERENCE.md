@@ -99,9 +99,10 @@ Synoptic token until the 2026-08-26 rotation.
 # HRRR road forecast — hourly (website hard-rejects init_time > 3 h)
 20 * * * * ~/gits/brc-data-ops/cron/run_road_forecast_push.sh
 
-# HRRR surface layers — 4× daily. PILOT since 2026-11-21 on env brc-tools-2026-11
-# (Herbie 2026.10.0); revert by dropping the CONDA_ENV= prefix.
-45 0,6,12,18 * * * CONDA_ENV=brc-tools-2026-11 ~/gits/brc-data-ops/cron/run_hrrr_surface_push.sh
+# HRRR surface layers — hourly, newest run only, since 2026-12-05 (website P11).
+# PILOT since 2026-11-21 on env brc-tools-2026-11 (Herbie 2026.10.0); revert by
+# dropping the CONDA_ENV= prefix.
+45 * * * * CONDA_ENV=brc-tools-2026-11 ~/gits/brc-data-ops/cron/run_hrrr_surface_push.sh
 
 # HRRR waypoint forecast — hourly
 50 * * * * ~/gits/brc-data-ops/cron/run_hrrr_waypoint_push.sh
@@ -113,9 +114,10 @@ Synoptic token until the 2026-08-26 rotation.
 15 3,9,15,21 * * * /bin/bash -c 'source ~/.bashrc_basinwx && export PATH=$PATH:/uufs/notchpeak.peaks/sys/installdir/slurm/std/bin && cd ~/gits/clyfar && sbatch scripts/submit_clyfar.sh >> ~/logs/clyfar_submit.log 2>&1'
 ```
 
-**Times are notchpeak1 local time (America/Denver): the crontab sets no `CRON_TZ`.** The
-surface job's `45 0,6,12,18` is 07:45/13:45/19:45/01:45 UTC under MST and an hour earlier
-under MDT. This block matches `crontab -l` on notchpeak1 as read 2026-11-21 (six jobs).
+**Times are notchpeak1 local time (America/Denver): the crontab sets no `CRON_TZ`.**
+Clyfar's `15 3,9,15,21` is 10:15/16:15/22:15/04:15 UTC under MST and an hour earlier
+under MDT; the hourly lines are the same minute in both. This block matches `crontab -l`
+on notchpeak1 as read 2026-12-05 (six jobs).
 **The crontab and the four HRRR wrappers belong to `brc-data-ops` since 2026-11-21**:
 its `crontab/notchpeak1.crontab` is the reviewed copy, its `cron/` holds the wrappers
 (each with a 40-min time limit), and its runbook covers backups and rollback. The

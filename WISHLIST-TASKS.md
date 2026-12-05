@@ -9,9 +9,8 @@ rendering a 250/500/600 hPa + surface-analysis montage from a NAM analysis
 (`brc_tools/nwp/forecast_funnel.py` + `brc_tools/visualize/funnel.py`; city labels added to
 `visualize/basemap.py`). Reference: **`docs/FORECAST-FUNNEL.md`**.
 
-- [x] **NAM was retired on 2026-11-03.** GFS 0.25° is the successor for later inits (#95,
-  closes #81), checked live on the 2026-11-21 00Z analysis. **RRFS North America 13 km**
-  would be finer, but it needs a rotated-lat-lon wind rotation first.
+NAM was retired on 2026-11-03; GFS 0.25° is the successor for later inits (#95). **RRFS North
+America 13 km** would be finer, but it needs a rotated-lat-lon wind rotation first.
 
 Not blocking:
 
@@ -30,7 +29,6 @@ mocked-Herbie/SynopticPy integration tests (`tests/test_nwp_source_integration.p
 `test_obs_source_integration.py`, `test_verification_pipeline.py`; fakes in
 `tests/_nwp_fakes.py`). Still open:
 
-- [x] **GEFS `omega_pl`: dropped (2026-11-21).** No one GEFS file holds 850/700/500/300 mb VVEL (`atmos.5` has 850 only, `atmos.5b` the rest), and nothing read it (`ub-wx`'s recipes fetch HRRR omega). A GEFS fetch now skips the alias, as RRFS's does. If a consumer appears, add per-level products. The other five `_pl` aliases read `atmos.5`, GEFS LCDC is gone (no GEFS file has it), and TCDC is `absent_at_f00`.
 - [ ] Make the tree ruff-clean: ruff is installed in both envs, but `ruff check` still reports pre-existing findings (import order, `datetime.UTC` alias), so it cannot gate a PR yet.
 
 ## Priority 2: Operational delivery
@@ -39,16 +37,23 @@ Issue #10 is closed: four HRRR jobs upload on cron and RRFS is fetchable. What a
 product on BasinWX would take is ops work, now in the `brc-data-ops` repo (created
 2026-11-21; `docs/OPS-BACKLOG.md` there). Left here:
 
+- [ ] **P26: say the wind frame in the surface file** — `frame: "earth"` on `wind_u_10m_ms` and
+  `wind_v_10m_ms` in `basinwx.FIELD_SPECS`; the website manifest declares the key since 2.5.0.
 - [ ] **Sub-hourly accumulations** — `NWPSource` keeps the `subh` 15-min axis (GH #82), but
   only for instantaneous fields: HRRR `subh` precip is 15-min buckets, RRFS's runs from the
   top of the hour, and no alias describes either. Needed only if a `subh` product wants precip.
 - [ ] Add structured logging to the operational script (replace print statements for scheduled/unattended runs).
-- [x] **`.dev` deploy pull** — done: website 1.7.9 on `.dev` (2026-11-21 09:43Z) stopped writing `observations/filelist.json` and removed it; nothing at CHPC reads it. `.com` follows with website 1.8.0.
+
 ## Priority 3: Analysis capability
 
 Extend the case study toolkit for deeper diagnostics.
 
-- [ ] GEFS ensemble workflows — spread, probability, lagged ensemble. Config exists; no analysis code yet.
+- [ ] **GEFS weather for BasinWX outside Clyfar's job** (website P4, P32; brc-data-ops O12,
+  JRL 2026-12-04): the method here, the schedule there. Percentiles and member series
+  year-round, then precipitation and snowfall per member with the share of members over
+  thresholds. Open choices: the places, the thresholds, and how snowfall is derived (GEFS
+  has APCP, CSNOW, SNOD and WEASD, no snowfall message).
+- [ ] GEFS ensemble workflows beyond that — spread, lagged ensemble. Config exists; no analysis code yet.
 - [ ] **Synoptic USGS-HYDRO access** — the token lacks network `mnet_id=203`, so `stream_flow`/`gage_height` queries return zero. Email `support@synopticdata.com` to add it; the workaround is built: `brc_tools.hydro` (NWIS + AWDB clients, PR #75). Fact + evidence folded into `docs/CHPC-REFERENCE.md`. `scripts/inventory_streamflow_vernal.py` lights up once granted.
 
 ## Priority 4: Developer experience
@@ -84,13 +89,6 @@ Triggered by the live audit on notch392; details in
 (§4 Live mount status, §6 real-world note). Cross-repo items kept here so
 the brc-tools cold-start agent surfaces them.
 
-- [ ] **Verify `lawson-group4` / `lawson-group5` mount status from another
-  node** — both return "Too many levels of symbolic links" on notch392
-  (2026-05-13). Test from a different compute node and from `notchpeak1`
-  with `df -hT /uufs/chpc.utah.edu/common/home/lawson-group{4,5,6}`. If
-  broken globally, draft a CHPC helpdesk ticket (do not send without
-  approval). If only this node, leave a node-blocklist note in
-  brc-knowledge.
 - [ ] **clyfar `storage_inventory.sh` ARCHIVE_BASE off broken volume**
   (cross-repo) — `clyfar/scripts/storage_inventory.sh:50` hardcodes
   `lawson-group5/clyfar`, which silently reports `N/A` while group5 is
