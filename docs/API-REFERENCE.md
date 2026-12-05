@@ -108,7 +108,8 @@ says what each number is and assumes (area mean over the cells with model terrai
 1850 m; snow = precipitation where the categorical-snow flag is on, at a fixed 10:1;
 days 06–06 UTC; thresholds defined in inches).
 
-- `basin_floor_mask(terrain, max_elevation_m=1850, min_cells=3)` / `area_mean(field, mask)`
+- `basin_floor_mask(terrain, max_elevation_m=1850, min_cells=3)` / `area_mean(field, mask)`; `floor_cells(mask)` and `area_description(masks, ...)` list the cells (centre, model height) for the file
+- `website_member_id("p17")` → `"clyfar017"`: members are keyed as the website knows them, and one that did not arrive is null, never left out. File keys: `docs/WEBSITE-INTEGRATION.md`
 - `member_series(ds, mask)` → area-mean `precip_mm`, `snow_liquid_mm` per window
 - `forecast_days(valid_end)` → `(local date, window indices)`; the first day is what is left of the day the run starts in
 - `share_at_or_over`, `percentiles_by_day`, `thresholds_table`, `build_payload`

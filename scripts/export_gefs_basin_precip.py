@@ -99,7 +99,7 @@ def main() -> int:
                                          max_fxx=args.max_fxx, region=args.region)
             missing = sum(v is None for v in got["precip_mm"])
             if missing == len(got["precip_mm"]):
-                LOG.warning("GEFS %s: no leads arrived; member left out", member)
+                LOG.warning("GEFS %s: no leads arrived; member is null in the file", member)
                 continue
             if missing:
                 LOG.warning("GEFS %s: %d of %d leads missing", member, missing, len(got["precip_mm"]))
@@ -123,8 +123,8 @@ def main() -> int:
     output_path = output_dir / f"{args.file_prefix}_{init_time:%Y%m%d_%H%M}Z.json"
     with output_path.open("w", encoding="utf-8") as handle:
         json.dump(payload, handle, allow_nan=False)
-    LOG.info("Wrote %s (%d members, %d days)", output_path, len(payload["members"]),
-             len(payload["daily"]["dates"]))
+    LOG.info("Wrote %s (%d of %d members, %d days)", output_path, len(series),
+             len(payload["members"]), len(payload["daily"]["dates"]))
 
     if args.upload:
         try:

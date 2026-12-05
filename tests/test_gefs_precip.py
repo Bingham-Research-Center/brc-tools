@@ -63,6 +63,28 @@ def test_terrain_with_a_time_axis_of_one_is_accepted_and_3d_is_not():
         gp.basin_floor_mask(_terrain().expand_dims(time=[0, 1]))
 
 
+def test_the_file_can_say_which_cells_the_basin_is():
+    cells = gp.floor_cells(gp.basin_floor_mask(_terrain()))
+    assert len(cells) == 9
+    assert cells[0] == {"lat": 40.25, "lon": -110.0, "elevation_m": 1748.0}
+    assert {c["lat"] for c in cells} == {40.25, 40.0}
+    # GEFS writes longitude 0 to 360; the file gives degrees east, negative here
+    east = _terrain().assign_coords(longitude=[lon + 360.0 for lon in LONS])
+    assert gp.floor_cells(gp.basin_floor_mask(east))[0]["lon"] == -110.0
+
+
+def test_the_area_is_described_grid_by_grid():
+    masks = {"0p25": gp.basin_floor_mask(_terrain()),
+             "0p5": gp.basin_floor_mask(_terrain(), max_elevation_m=1500.0)}
+    area = gp.area_description(masks, region="uinta_basin", max_elevation_m=1850.0)
+    fine, coarse = area["grids"]["0p25"], area["grids"]["0p5"]
+    assert (fine["count"], fine["spacing_deg"], fine["forecast_hours"]) == (9, 0.25, [6, 240])
+    assert fine["mean_elevation_m"] == pytest.approx(np.mean([c["elevation_m"] for c in fine["cells"]]), abs=0.05)
+    assert fine["lowest_cells_instead"] is False
+    assert (coarse["count"], coarse["forecast_hours"]) == (3, [246, None])
+    json.dumps(area, allow_nan=False)
+
+
 def test_area_mean_is_over_the_floor_cells_only():
     mask = gp.basin_floor_mask(_terrain())
     values = np.where(mask.values, 2.0, 50.0)[None, :, :].repeat(2, axis=0)   # wet mountains
@@ -179,15 +201,34 @@ def test_share_counts_members_at_or_over_and_ignores_members_without_the_day():
     shares, counts = gp.share_at_or_over(totals, 2.54, 2)
     assert shares == [pytest.approx(0.667, abs=1e-3), 0.0] and counts == [3, 1]
     assert gp.share_at_or_over({"c00": [None]}, 1.0, 1) == ([None], [0])     # no members, no share
+    # a member that never arrived is None, and counts for nothing
+    assert gp.share_at_or_over({"a": [3.0], "b": None}, 2.54, 1) == ([1.0], [1])
+
+
+def test_percentiles_say_how_many_members_they_are_of():
+    got = gp.percentiles_by_day({"a": [1.0, None], "b": [3.0, None], "c": None}, 2, 2)
+    assert got == {"p10": [1.2, None], "p50": [2.0, None], "p90": [2.8, None], "members": [2, 0]}
+
+
+def test_members_are_named_as_the_website_knows_them():
+    assert [gp.website_member_id(m) for m in ("c00", "p01", "p30")] == ["clyfar000", "clyfar001", "clyfar030"]
+    assert [gp.website_member_id(m) for m in gp.gefs_members()] == [f"clyfar{i:03d}" for i in range(31)]
+    with pytest.raises(ValueError):
+        gp.website_member_id("mean")
 
 
 def test_thresholds_are_defined_in_inches_and_carried_in_metric():
     table = gp.thresholds_table()
     assert [(r["variable"], r["threshold_in"]) for r in table] == [
-        ("precip", 0.01), ("precip", 0.1), ("precip", 0.4), ("snowfall", 1.0), ("snowfall", 4.0),
+        ("precip_mm", 0.01), ("precip_mm", 0.1), ("precip_mm", 0.4),
+        ("snowfall_cm", 1.0), ("snowfall_cm", 4.0),
     ]
-    assert [r.get("threshold_mm") for r in table[:3]] == [0.254, 2.54, 10.16]
-    assert [r.get("threshold_cm") for r in table[3:]] == [2.54, 10.16]
+    # the number compared, in the unit of the series it is compared with
+    assert [(r["threshold"], r["unit"]) for r in table] == [
+        (0.254, "mm"), (2.54, "mm"), (10.16, "mm"), (2.54, "cm"), (10.16, "cm"),
+    ]
+    assert {r["comparison"] for r in table} == {">="}
+    assert [r["label"] for r in table] == ["0.01 in", "0.1 in", "0.4 in", "1 in", "4 in"]
     with pytest.raises(ValueError):
         gp.thresholds_table([("ice", 1.0)])
 
@@ -212,20 +253,49 @@ def test_payload_adds_up_and_is_plain_json():
         area={"cells": {"0p25": 9}}, members_requested=["c00", "p01", "p02", "p03"],
     )
     json.dumps(payload, allow_nan=False)
-    assert payload["members"] == ["c00", "p01", "p02"] and payload["members_missing"] == ["p03"]
-    daily = payload["daily"]
+    # every member asked for, under the website's ids and in its order; p03 never arrived
+    assert payload["members"] == ["clyfar000", "clyfar001", "clyfar002", "clyfar003"]
+    assert payload["gefs_members"] == ["c00", "p01", "p02", "p03"]
+    assert payload["members_missing"] == ["clyfar003"]
+    daily, six = payload["daily"], payload["six_hourly"]
+    for table in (six["precip_mm"], six["snow_liquid_mm"], daily["precip_mm"], daily["snowfall_cm"]):
+        assert list(table) == payload["members"] and table["clyfar003"] is None
     assert daily["dates"] == ["2026-12-04", "2026-12-05", "2026-12-06"]
-    assert daily["windows"] == [1, 4, 4]
-    assert daily["precip_mm"]["c00"] == [1.0, 4.0, 4.0] and daily["snowfall_cm"]["c00"] == [1.0, 4.0, 4.0]
-    assert daily["precip_mm"]["p02"] == [1.0, 4.0, None]     # f036 missing: 6 Dec has no total
+    assert daily["windows"] == [1, 4, 4] and daily["windows_in_whole_day"] == 4
+    # the first day is the run's first six hours only, and says so
+    assert daily["start"] == ["2026-12-05T00:00:00Z", "2026-12-05T06:00:00Z", "2026-12-06T06:00:00Z"]
+    assert daily["end"] == ["2026-12-05T06:00:00Z", "2026-12-06T06:00:00Z", "2026-12-07T06:00:00Z"]
+    assert daily["precip_mm"]["clyfar000"] == [1.0, 4.0, 4.0]
+    assert daily["snowfall_cm"]["clyfar000"] == [1.0, 4.0, 4.0]
+    assert daily["precip_mm"]["clyfar002"] == [1.0, 4.0, None]   # f036 missing: 6 Dec has no total
     by = {(row["variable"], row["threshold_in"]): row for row in daily["exceedance"]}
-    assert by[("precip", 0.1)]["share"] == [0.0, pytest.approx(0.667, abs=1e-3), 0.5]
-    assert by[("precip", 0.1)]["members"] == [3, 3, 2]
-    assert by[("snowfall", 1.0)]["share"] == [0.0, pytest.approx(0.333, abs=1e-3), 0.5]
-    assert by[("snowfall", 4.0)]["share"] == [0.0, 0.0, 0.0]  # 4 cm is under 4 in (10.16 cm)
+    assert by[("precip_mm", 0.1)]["share"] == [0.0, pytest.approx(0.667, abs=1e-3), 0.5]
+    assert by[("precip_mm", 0.1)]["members"] == [3, 3, 2]
+    assert by[("snowfall_cm", 1.0)]["share"] == [0.0, pytest.approx(0.333, abs=1e-3), 0.5]
+    assert by[("snowfall_cm", 4.0)]["share"] == [0.0, 0.0, 0.0]  # 4 cm is under 4 in (10.16 cm)
     assert daily["percentiles"]["precip_mm"]["p50"][1] == 4.0
-    assert payload["six_hourly"]["valid_times"][0] == "2026-12-05T06:00:00Z"
+    assert daily["percentiles"]["precip_mm"]["members"] == [3, 3, 2]
+    assert six["valid_times"][0] == "2026-12-05T06:00:00Z" and six["valid_time_is"] == "window_end"
     assert payload["snow"]["ratio"] == 10.0 and daily["day_start_utc_hour"] == 6
+    assert payload["snow"]["flag_comparison"] == ">="
+    # every unit is one the website's length converter reads
+    assert set(payload["units"].values()) <= {"mm", "cm", "in"}
+    assert set(payload["units"]) >= {row["variable"] for row in daily["exceedance"]}
+
+
+def test_a_share_in_the_file_can_be_counted_again_from_the_file():
+    init = dt.datetime(2026, 12, 5, 0, tzinfo=UTC)
+    rng = np.random.default_rng(5)
+    series = {m: {"precip_mm": list(rng.gamma(0.3, 2.0, 12)), "snow_liquid_mm": list(rng.gamma(0.3, 1.0, 12))}
+              for m in ("c00", "p01", "p02", "p03", "p04")}
+    daily = gp.build_payload(series, init_time=init, forecast_hours=list(range(6, 73, 6)),
+                             area={}, members_requested=list(series))["daily"]
+    for row in daily["exceedance"]:
+        totals = daily[row["variable"]]
+        for day, share in enumerate(row["share"]):
+            have = [v[day] for v in totals.values() if v is not None and v[day] is not None]
+            assert share == round(sum(v >= row["threshold"] for v in have) / len(have), 3)
+            assert row["members"][day] == len(have)
 
 
 # --- the exporter picks a run that is complete -----------------------------------
