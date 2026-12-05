@@ -119,6 +119,74 @@ def test_build_surface_index_preserves_run_metadata():
     assert INDEX_FILENAME.endswith(".json")
 
 
+# --- optional map fields (website P12) ----------------------------------------
+
+REQUIRED_FIELDS = [
+    "temperature_2m_c", "wind_u_10m_ms", "wind_v_10m_ms", "rainfall_1h_mm", "snowfall_1h_mm",
+]
+#: Names and units as the website manifest's `optionalFields` states them: the map
+#: ignores a field under another name or in another unit.
+MANIFEST_OPTIONAL_UNITS = {
+    "wind_gust_10m_ms": "m/s",
+    "snow_depth_mm": "Millimeters",
+    "cloud_cover_pct": "percent",
+    "rh_2m_pct": "percent",
+}
+
+
+def _with_optional_sources(raw: xr.Dataset) -> xr.Dataset:
+    dims = ("time", "y", "x")
+    return raw.assign(
+        wind_gust_10m=(dims, np.full((2, 2, 3), 7.26)),
+        snow_depth=(dims, np.full((2, 2, 3), 0.1524)),        # metres, as SNOD comes
+        cloud_cover_total=(dims, np.full((2, 2, 3), 100.4)),  # a packing overshoot
+        rh_2m=(dims, np.full((2, 2, 3), 83.6)),
+    )
+
+
+def test_optional_fields_are_left_out_when_the_fetch_has_no_source_for_them():
+    prepared = prepare_surface_dataset(_sample_raw_dataset())
+    payload = build_surface_payload(
+        prepared, init_time=dt.datetime(2026, 4, 16, 0, tzinfo=dt.timezone.utc), stride=1,
+    )
+    assert list(payload["fields"]) == REQUIRED_FIELDS
+    assert list(payload["variables"]) == REQUIRED_FIELDS
+
+
+def test_optional_fields_carry_the_manifest_names_and_units():
+    from brc_tools.nwp.basinwx import FIELD_SPECS, OPTIONAL_FIELDS, SURFACE_EXPORT_VARIABLES
+
+    assert set(OPTIONAL_FIELDS) == set(MANIFEST_OPTIONAL_UNITS)
+    for name, units in MANIFEST_OPTIONAL_UNITS.items():
+        assert FIELD_SPECS[name]["units"] == units
+        assert OPTIONAL_FIELDS[name][0] in SURFACE_EXPORT_VARIABLES, f"{name} is never fetched"
+
+    prepared = prepare_surface_dataset(_with_optional_sources(_sample_raw_dataset()))
+    payload = build_surface_payload(
+        prepared, init_time=dt.datetime(2026, 4, 16, 0, tzinfo=dt.timezone.utc), stride=1,
+    )
+    assert list(payload["fields"]) == REQUIRED_FIELDS + list(MANIFEST_OPTIONAL_UNITS)
+    n_values = len(payload["fields"]["temperature_2m_c"])
+    for name, units in MANIFEST_OPTIONAL_UNITS.items():
+        assert len(payload["fields"][name]) == n_values
+        assert payload["variables"][name]["units"] == units
+    assert payload["fields"]["wind_gust_10m_ms"][0] == 7.3
+    assert payload["fields"]["snow_depth_mm"][0] == 152.0      # 0.1524 m
+    assert payload["fields"]["cloud_cover_pct"][0] == 100.0    # held to 0-100
+    assert payload["fields"]["rh_2m_pct"][0] == 84.0
+
+
+def test_a_missing_hour_of_an_optional_field_is_null_not_dropped():
+    raw = _with_optional_sources(_sample_raw_dataset())
+    raw["snow_depth"] = raw["snow_depth"].where(raw.time != raw.time[0])
+    payload = build_surface_payload(
+        prepare_surface_dataset(raw),
+        init_time=dt.datetime(2026, 4, 16, 0, tzinfo=dt.timezone.utc), stride=1,
+    )
+    depth = payload["fields"]["snow_depth_mm"]
+    assert depth[:6] == [None] * 6 and depth[6:] == [152.0] * 6
+
+
 # --- one exporter, more than one model ----------------------------------------
 
 

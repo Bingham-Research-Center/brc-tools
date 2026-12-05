@@ -37,6 +37,10 @@ SURFACE_EXPORT_VARIABLES = [
     "precip_1hr",
     "snowfall_1hr",
     "categorical_rain",
+    "wind_gust_10m",
+    "snow_depth",
+    "cloud_cover_total",
+    "rh_2m",
 ]
 
 FIELD_SPECS = {
@@ -67,6 +71,40 @@ FIELD_SPECS = {
         "units": "Millimeters",
         "precision": 1,
     },
+    # The four below are OPTIONAL_FIELDS: names and units are the website manifest's
+    # (`optionalFields` of hrrr_surface_layers), which draws a layer for each one it
+    # finds under exactly this name with exactly this unit.
+    # GUST:surface is the gust at the valid time, not the strongest of the hour before.
+    "wind_gust_10m_ms": {
+        "label": "Wind gust (at the valid time)",
+        "units": "m/s",
+        "precision": 1,
+    },
+    "snow_depth_mm": {
+        "label": "Snow on the ground (depth)",
+        "units": "Millimeters",
+        "precision": 0,
+    },
+    "cloud_cover_pct": {
+        "label": "Total cloud cover",
+        "units": "percent",
+        "precision": 0,
+    },
+    "rh_2m_pct": {
+        "label": "Relative humidity (2 m)",
+        "units": "percent",
+        "precision": 0,
+    },
+}
+
+#: Output field -> (source alias, factor to the output unit, lower bound, upper bound).
+#: A field whose source the fetch did not return is left out of the file altogether:
+#: the website would offer a map layer for an all-null array.
+OPTIONAL_FIELDS: dict[str, tuple[str, float, float | None, float | None]] = {
+    "wind_gust_10m_ms": ("wind_gust_10m", 1.0, 0.0, None),
+    "snow_depth_mm": ("snow_depth", 1000.0, 0.0, None),      # SNOD is in metres
+    "cloud_cover_pct": ("cloud_cover_total", 1.0, 0.0, 100.0),
+    "rh_2m_pct": ("rh_2m", 1.0, 0.0, 100.0),
 }
 
 GRID_PRECISION = 2
@@ -142,8 +180,12 @@ def prepare_surface_dataset(
     prepared["wind_v_10m_ms"] = _maybe_field(ds, "wind_v_10m", template, np.nan)
     prepared["rainfall_1h_mm"] = rainfall_mm.astype(float)
     prepared["snowfall_1h_mm"] = snowfall_mm.astype(float)
+    for name, (source, factor, lower, upper) in OPTIONAL_FIELDS.items():
+        if source in ds.data_vars:
+            prepared[name] = (ds[source].astype(float) * factor).clip(min=lower, max=upper)
 
-    for name, spec in FIELD_SPECS.items():
+    for name in _fields_present(prepared):
+        spec = FIELD_SPECS[name]
         prepared[name].attrs.update(
             units=spec["units"],
             long_name=spec["label"],
@@ -197,14 +239,14 @@ def build_surface_payload(
             "lons": _flatten_rounded(lon_grid, GRID_PRECISION),
         },
         "field_shape": field_shape,
-        "variables": FIELD_SPECS,
+        "variables": {name: FIELD_SPECS[name] for name in _fields_present(ds)},
         "fields": {},
     }
 
-    for field_name, spec in FIELD_SPECS.items():
+    for field_name in _fields_present(ds):
         payload["fields"][field_name] = _flatten_rounded(
             ds[field_name].values,
-            spec["precision"],
+            FIELD_SPECS[field_name]["precision"],
         )
 
     return payload
@@ -431,6 +473,15 @@ def _flatten_rounded(values: np.ndarray, precision: int) -> list[float | None]:
     return [
         None if not np.isfinite(value) else float(value)
         for value in rounded
+    ]
+
+
+def _fields_present(ds: xr.Dataset) -> list[str]:
+    """FIELD_SPECS names to write, in order: every required field, and each optional
+    one the dataset holds. A required field that is missing is a KeyError further on."""
+    return [
+        name for name in FIELD_SPECS
+        if name not in OPTIONAL_FIELDS or name in ds.data_vars
     ]
 
 
