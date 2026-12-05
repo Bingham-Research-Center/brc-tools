@@ -388,6 +388,16 @@ class NWPSource:
             candidate -= step
         return fixed
 
+    def is_published(self, init: datetime.datetime, fxx: int,
+                     product: str | None = None) -> bool:
+        """True when the ``fxx`` file of this init (this source's member) is on AWS.
+
+        For a caller that must not start on the run ``latest_init`` hands back
+        unprobed: its fixed rule assumes ``availability_lag_hours``, and a GEFS
+        member's last lead lands some 6 h after init.
+        """
+        return self._is_published(init, fxx, product)
+
     def _is_published(self, init: datetime.datetime, fxx: int,
                       product: str | None = None) -> bool:
         """True when the ``fxx`` file of this init is on AWS (``probe_priority``).

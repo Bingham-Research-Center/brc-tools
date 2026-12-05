@@ -132,10 +132,54 @@ one it finds under that exact name and unit, so one whose GRIB message the fetch
 return is left out of the file, never sent as nulls. A run is about 2.8 MB with them
 (1.5 MB before), under both body limits (nginx 32 MB, multer 10 MB).
 
+**`forecast_gefs_precip_*`** — `POST /api/upload/forecasts`, filename
+`forecast_gefs_precip_<YYYYMMDD_HHMMZ>.json`, one a GEFS run, about 36 KB (website ask
+P32). **Not in the manifest and read by nothing yet**: the website declares it from a real
+file. The keys answer the website's nine comments of 2026-12-05; what each number assumes
+is in the docstring of `brc_tools/nwp/gefs_precip.py`.
+```jsonc
+{ "model": "gefs", "product": "basin_precip", "region": "uinta_basin",
+  "init_time": "2026-12-04T18:00:00Z",   // same string as Clyfar's metadata.init_datetime,
+                                         // same stamp in the file name
+  "members": ["clyfar000", .., "clyfar030"],  // every member asked for, the website's ids and order
+  "gefs_members": ["c00", "p01", .., "p30"],  // the same members under NOAA's names
+  "members_missing": [],                 // ids that are null in the tables below
+  "area": { "rule": "..", "max_elevation_m": 1850.0, "min_cells": 3,
+    "grids": { "0p25": { "spacing_deg": 0.25, "forecast_hours": [6, 240], "count": 9,
+                         "mean_elevation_m": 1681.7, "lowest_cells_instead": false,
+                         "cells": [ { "lat": 40.25, "lon": -110.0, "elevation_m": 1747.5 }, .. ] },
+               "0p5":  { "forecast_hours": [246, null], "count": 3, .. } } },   // null: to the end of the run
+  "snow": { "ratio": 10.0, "flag": "CSNOW averaged over the six-hour window ..",
+            "flag_min": 0.5, "flag_comparison": ">=", "rule": ".." },
+  "units": { "precip_mm": "mm", "snow_liquid_mm": "mm", "snowfall_cm": "cm" },  // mm | cm | in only
+  "six_hourly": { "window_hours": 6, "valid_time_is": "window_end",
+    "forecast_hours": [6, 12, ..], "valid_times": ["Z", ..],
+    "precip_mm":      { "clyfar000": [..], "clyfar017": null, .. },   // null: member did not arrive
+    "snow_liquid_mm": { .. } },
+  "daily": { "timezone": "America/Denver", "day_start_utc_hour": 6, "windows_in_whole_day": 4,
+    "dates": ["2026-12-04", ..],         // Mountain date of the day's middle
+    "start": ["Z", ..], "end": ["Z", ..],   // what each total covers, UTC
+    "windows": [2, 4, 4, ..],            // under 4: a part day (only the first can be)
+    "precip_mm": { "clyfar000": [..], .. }, "snowfall_cm": { .. },
+    "percentiles": { "precip_mm": { "p10": [..], "p50": [..], "p90": [..], "members": [31, ..] },
+                     "snowfall_cm": { .. } },
+    "exceedance": [ { "variable": "precip_mm", "threshold": 0.254, "unit": "mm",
+                      "comparison": ">=", "threshold_in": 0.01, "label": "0.01 in",
+                      "share": [1.0, 0.871, ..],      // 0 to 1; null when no member has the day
+                      "members": [31, ..] }, .. ] } }   // how many members the share counts
+```
+A share is counted from the daily totals as the file carries them (rounded to 0.01), so a
+reader that counts again gets the same number. The area changes at +240 h with the grid:
+nine cells (mean model height 1682 m) before, three (1726 m) after. The run in this file is the newest complete
+GEFS run when the job starts; Clyfar's `forecast_gefs_weather_*` files are stamped the same
+way but arrive about 11 h after their run and stop out of ozone season, so the two products
+are often one run apart and must not be required to match.
+
 ## Producers and their cron wrappers
 
 | dataType / product | Producer | Wrapper (brc-data-ops `cron/`) | Bucket |
 |---|---|---|---|
+| `forecast_gefs_precip_*` | `scripts/export_gefs_basin_precip.py` | *(none yet: a Slurm job, brc-data-ops O12)* | `forecasts` |
 | `road-forecast` | `brc_tools/download/get_road_forecast.py` | `run_road_forecast_push.sh` | `road-forecast` |
 | `forecast_hrrr_kvel_crosswind_*` | `scripts/export_hrrr_kvel_crosswind.py` | `run_hrrr_kvel_crosswind_push.sh` | `forecasts` |
 | `forecast_hrrr_surface_layers_*` | `scripts/export_hrrr_surface_layers.py` | `run_hrrr_surface_push.sh` | `forecasts` |

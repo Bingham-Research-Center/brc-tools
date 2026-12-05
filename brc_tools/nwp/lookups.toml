@@ -2197,6 +2197,19 @@ absent_at_f00 = ["rrfs"]
 hrrr = 'APCP:surface:0-\d+ (hour|day) acc'
 rrfs = 'APCP:surface:0-\d+ (hour|day) acc'
 
+[aliases.precip_bucket]
+# GEFS writes ONE APCP message per lead, over a bucket that resets every 6 h: "0-3",
+# "0-6", "6-9", "6-12" hour acc (live .idx, gefs.20261204/00, f003-f384, both grids).
+# So at a lead that is a multiple of 6 the value is the total of the six hours ending
+# then, and at the leads between it is the first three hours of that bucket. Fetch the
+# six-hourly leads for clean, additive amounts; never sum every 3-hourly lead.
+description   = "Precipitation accumulated over the model's own bucket ending at the lead (GEFS: 6 h at leads that are multiples of 6)"
+units         = "kg m-2"
+output_var    = "precip_bucket"
+absent_at_f00 = ["gefs"]
+[aliases.precip_bucket.search]
+gefs = "APCP:surface"
+
 [aliases.snowfall_1hr]
 # Despite the alias name, HRRR's only ASNOW message is the run total ("0-N hour acc"):
 # snowfall depth since init, not liquid and not hourly. Difference it along time for an
@@ -2221,8 +2234,12 @@ rrfs = "CRAIN:surface"
 description   = "Categorical snow flag"
 units         = "flag"
 output_var    = "categorical_snow"
+# GEFS: the flag averaged over the same bucket as APCP ("0-6 hour ave"), so a fraction
+# of the bucket's time steps, 0 to 1; none at f000.
+absent_at_f00 = ["gefs"]
 [aliases.categorical_snow.search]
 hrrr = "CSNOW:surface"
+gefs = "CSNOW:surface"
 rrfs = "CSNOW:surface"
 
 [aliases.snow_depth]
