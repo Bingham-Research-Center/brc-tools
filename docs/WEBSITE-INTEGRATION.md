@@ -137,6 +137,18 @@ pinned** at website `DATA_MANIFEST.json:487`; `product_type` enum is
 | `forecast_hrrr_waypoints_*` | `scripts/export_hrrr_waypoint_forecast.py` | `run_hrrr_waypoint_push.sh` | `forecasts` |
 | observations + metadata | `brc_tools/download/get_map_obs.py` | *(direct crontab entry)* | `observations`, `metadata` |
 
+**Waypoint file: names, routes, long runs.** Three things the exporter can do that the
+cron does not ask for yet, each waiting on the website:
+- A station's `name` is its `name` in `lookups.toml` when it has one (`split_mountain` is
+  shown as Jensen), else its id in title case (P30).
+- `--route us40 --extra-points off_highway=altamont,neola,tabiona,bonanza` appends places
+  off the group's line and writes `route` on every station (P31). The website draws every
+  station of the file as one line along US-40, so it must read `route` on both hosts first.
+- `--max-fxx 48` sends the newest 00/06/12/18Z run whose f48 is published (P13). The website
+  serves the newest `forecast_hrrr_waypoints_us40_dense_*` file and nothing older, so the
+  exporter refuses to upload a long run without its own `--file-prefix`, and that name must
+  be in the manifest first. f48 reaches S3 105–117 min after init (2026-12-04).
+
 **RRFS draft (dev-only, hand-run, no cron).** `export_hrrr_surface_layers.py --model rrfs`
 writes the same schema with `"model": "rrfs"` to `forecast_rrfs_surface_layers_<init>.json`
 and `forecast_rrfs_surface_layers_index.json`. One run (init 2026-11-21 00Z, f00–f18) was

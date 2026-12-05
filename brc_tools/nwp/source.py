@@ -346,6 +346,13 @@ class NWPSource:
         reach S3 84-87 min after init (73 at 00/06/12/18Z, 117 at worst over
         20-21 Nov 2026), so at :50 this finds the run that began 1 h 50 min earlier
         where the fixed rule gives 2 h 50 min.
+
+        A ``max_fxx`` past the model's ``default_max_fxx`` exists only on the long
+        runs (``extended_init_hours``: 00/06/12/18Z for HRRR, to f48), so only those
+        are candidates, and here the fixed rule's run is probed too: its lag was
+        measured on f18, and HRRR's f48 lands 105-117 min after init (2026-12-04),
+        close to the 2 h it allows. When that one is not up either, the long run
+        before it comes back unprobed.
         """
         now = now or datetime.datetime.now(datetime.timezone.utc)
         cadence = self._cfg["init_cadence_hours"]
@@ -356,6 +363,25 @@ class NWPSource:
             return fixed
         step = datetime.timedelta(hours=cadence)
         candidate = _floor_to_cycle(now, cadence)
+        long_hours = set(self._cfg.get("extended_init_hours", ()))
+        if long_hours and max_fxx > self._cfg.get("default_max_fxx", max_fxx):
+            longest = self._cfg.get("extended_max_fxx", max_fxx)
+            if max_fxx > longest:
+                raise ValueError(
+                    f"{self._model_key} has no f{int(max_fxx):03d}: its long runs end at f{longest:03d}"
+                )
+            floor = fixed
+            while floor.hour not in long_hours:
+                floor -= step
+            while candidate >= floor:
+                if candidate.hour in long_hours and \
+                        self._is_published(candidate, int(max_fxx), product):
+                    return candidate
+                candidate -= step
+            floor -= step
+            while floor.hour not in long_hours:
+                floor -= step
+            return floor
         while candidate > fixed:
             if self._is_published(candidate, int(max_fxx), product):
                 return candidate

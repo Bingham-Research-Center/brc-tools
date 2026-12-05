@@ -82,6 +82,68 @@ def test_latest_init_times_passes_max_fxx(monkeypatch):
     assert [t.hour for t in got] == [9, 8, 7]
 
 
+# --- long runs: a lead past default_max_fxx exists only at 00/06/12/18Z ----------
+
+
+def test_a_long_lead_only_considers_the_long_runs(monkeypatch):
+    src = NWPSource("hrrr")
+    now = NOW.replace(hour=13, minute=50)            # 12Z began 1 h 50 min ago
+    calls = []
+    _published(monkeypatch, src, inits=[12], calls=calls)
+    assert src.latest_init(now=now, max_fxx=48) == now.replace(hour=12, minute=0)
+    assert calls == [(12, 48, None)]                 # 13Z has no f48 and is never asked
+
+
+def test_a_long_lead_not_up_yet_gives_the_long_run_before(monkeypatch):
+    src = NWPSource("hrrr")
+    now = NOW.replace(hour=13, minute=50)
+    calls = []
+    _published(monkeypatch, src, inits=[6], calls=calls)
+    assert src.latest_init(now=now, max_fxx=48) == now.replace(hour=6, minute=0)
+    assert [c[0] for c in calls] == [12, 6]
+
+
+def test_the_fixed_rules_run_is_probed_for_a_long_lead(monkeypatch):
+    # At 14:10 the fixed rule says 12Z without asking. f48 can land 117 min after init,
+    # so for a long lead 12Z is asked, and 06Z is the answer when it is not up.
+    src = NWPSource("hrrr")
+    now = NOW.replace(hour=14, minute=10)
+    calls = []
+    _published(monkeypatch, src, inits=[], calls=calls)
+    assert src.latest_init(now=now, max_fxx=48) == now.replace(hour=6, minute=0)
+    assert [c[0] for c in calls] == [12]
+
+
+def test_a_long_lead_walks_back_across_midnight(monkeypatch):
+    src = NWPSource("hrrr")
+    now = NOW.replace(hour=1, minute=30)             # 00Z began 90 min ago
+    yesterday_18z = (now - dt.timedelta(days=1)).replace(hour=18, minute=0)
+    calls = []
+
+    def fake(init, fxx, product=None):
+        calls.append(init)
+        return init == yesterday_18z
+
+    monkeypatch.setattr(src, "_is_published", fake)
+    assert src.latest_init(now=now, max_fxx=48) == yesterday_18z
+    assert calls == [now.replace(hour=0, minute=0), yesterday_18z]
+
+
+def test_the_default_length_is_not_a_long_lead(monkeypatch):
+    src = NWPSource("hrrr")
+    calls = []
+    _published(monkeypatch, src, inits=[9], calls=calls)
+    assert src.latest_init(now=NOW, max_fxx=18) == NOW.replace(hour=9, minute=0)
+    assert [c[0] for c in calls] == [10, 9]          # every hourly run is a candidate
+
+
+def test_a_lead_no_run_has_is_refused(monkeypatch):
+    src = NWPSource("hrrr")
+    monkeypatch.setattr(src, "_is_published", lambda *a, **k: pytest.fail("no probe expected"))
+    with pytest.raises(ValueError, match="long runs end at f048"):
+        src.latest_init(now=NOW, max_fxx=49)
+
+
 class _FakeHerbie:
     found: set = set()
 

@@ -923,6 +923,13 @@ elevation_m = 1741
 reference_stid = "UTASH"
 
 [waypoints.split_mountain]
+# `name` is what a reader shows in place of the id in title case (optional, any
+# waypoint; read by waypoint_forecast.display_name). The BasinWX town list calls this
+# point Jensen (JRL, 2026-12). [waypoints.jensen] is another point, 2 km away, and
+# ashley_tslist and green_river_corridor hold both: use ids, not names, to tell them
+# apart. A BasinWX payload with both would show two places called Jensen, so the
+# builder refuses it.
+name = "Jensen"
 lat = 40.380
 lon = -109.357
 elevation_m = 1475

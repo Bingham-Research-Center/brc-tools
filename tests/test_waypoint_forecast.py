@@ -101,3 +101,111 @@ def test_unknown_group_raises(basin_dataset):
             init_time=dt.datetime(2026, 4, 24, 12, 0),
             forecast_hours=[0],
         )
+
+
+# --- names (website P30) and routes (P31) --------------------------------------
+
+INIT = dt.datetime(2026, 4, 24, 12, 0)
+OFF_HIGHWAY = ["altamont", "neola", "tabiona", "bonanza"]
+
+
+def _build(ds, **kwargs):
+    return build_waypoint_payload(
+        ds, group="us40_dense", init_time=INIT, forecast_hours=[0, 1], **kwargs
+    )
+
+
+def test_a_waypoints_name_in_lookups_replaces_the_id_in_title_case(basin_dataset):
+    stations = {s["id"]: s for s in _build(basin_dataset)["stations"]}
+    assert stations["split_mountain"]["name"] == "Jensen"       # the id stays
+    assert stations["fort_duchesne"]["name"] == "Fort Duchesne"
+    assert stations["little_red_fox"]["name"] == "Little Red Fox"   # not renamed yet
+    names = [s["name"] for s in stations.values()]
+    assert len(set(names)) == len(names) == 14
+
+
+def test_no_route_key_unless_asked_for(basin_dataset):
+    payload = _build(basin_dataset)
+    assert all("route" not in station for station in payload["stations"])
+    assert list(payload["stations"][0]) == [
+        "id", "name", "lat", "lon", "elevation_m", "reference_stid", "forecasts",
+    ]
+
+
+def test_extra_points_follow_the_group_with_their_own_route(basin_dataset):
+    payload = _build(basin_dataset, route="us40", extra_points={"off_highway": OFF_HIGHWAY})
+    stations = payload["stations"]
+    assert [s["route"] for s in stations] == ["us40"] * 14 + ["off_highway"] * 4
+    assert [s["id"] for s in stations[14:]] == OFF_HIGHWAY
+    assert stations[0]["id"] == "daniels_summit"                # the line is untouched
+    for station in stations[14:]:
+        # Landmarks and unpaired towns: a forecast, a height, and no station to draw.
+        assert station["reference_stid"] is None
+        assert station["elevation_m"] > 1000
+        assert len(station["forecasts"]["temp_2m_c"]) == 2
+    assert [s["name"] for s in stations[14:]] == ["Altamont", "Neola", "Tabiona", "Bonanza"]
+
+
+def test_route_alone_labels_the_group(basin_dataset):
+    stations = _build(basin_dataset, route="us40")["stations"]
+    assert len(stations) == 14 and {s["route"] for s in stations} == {"us40"}
+
+
+@pytest.mark.parametrize(
+    "kwargs, message",
+    [
+        ({"extra_points": {"off_highway": ["altamont"]}}, "needs route"),
+        ({"route": "us40", "extra_points": {"us40": ["altamont"]}}, "group's own route"),
+        ({"route": "us40", "extra_points": {"off_highway": ["nowhere_ut"]}}, "Unknown waypoints"),
+        ({"route": "us40", "extra_points": {"off_highway": ["vernal"]}}, "listed twice"),
+        # [waypoints.jensen] beside split_mountain, which is shown as Jensen.
+        ({"route": "us40", "extra_points": {"off_highway": ["jensen"]}}, "shown as"),
+    ],
+)
+def test_extra_points_that_cannot_be_drawn_are_refused(basin_dataset, kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        _build(basin_dataset, **kwargs)
+
+
+# --- the exporter's command line ------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def exporter():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "export_hrrr_waypoint_forecast.py"
+    spec = importlib.util.spec_from_file_location("_export_hrrr_waypoint_forecast", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_hourly_file_name_is_unchanged(exporter, tmp_path):
+    init = dt.datetime(2026, 12, 4, 12, tzinfo=dt.timezone.utc)
+    assert exporter._output_path(tmp_path, init, "us40_dense").name == \
+        "forecast_hrrr_waypoints_us40_dense_20261204_1200Z.json"
+    assert exporter._output_path(tmp_path, init, "us40_dense", "forecast_hrrr_waypoints48").name == \
+        "forecast_hrrr_waypoints48_us40_dense_20261204_1200Z.json"
+
+
+def test_extra_points_arguments_parse(exporter):
+    assert exporter._parse_extra_points([]) == {}
+    assert exporter._parse_extra_points(["off_highway=altamont, neola", "off_highway=bonanza"]) == {
+        "off_highway": ["altamont", "neola", "bonanza"],
+    }
+    for bad in ["altamont", "=altamont", "off_highway="]:
+        with pytest.raises(ValueError, match="ROUTE=ID"):
+            exporter._parse_extra_points([bad])
+
+
+def test_a_long_run_is_not_uploaded_under_the_hourly_name(exporter, monkeypatch, tmp_path):
+    # BasinWX serves the newest forecast_hrrr_waypoints_us40_dense_* file and nothing
+    # older: a 48 h run under that name would vanish when the next 18 h run arrived.
+    monkeypatch.setattr(exporter, "NWPSource", lambda *a, **k: pytest.fail("no fetch expected"))
+    monkeypatch.setattr(
+        "sys.argv", ["export", "--max-fxx", "48", "--upload", "--output-dir", str(tmp_path)]
+    )
+    assert exporter.main() == 2
+    assert not list(tmp_path.iterdir())

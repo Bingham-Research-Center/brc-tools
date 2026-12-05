@@ -58,6 +58,9 @@ Most recent init time likely to have data available.
   a NOMADS-first run never steers a fetch to NOMADS. HRRR f18 reaches S3 about 85 min after
   init, so at :50 this is the run one hour newer than the fixed rule. The three HRRR BasinWX
   exporters use it (website ask P14).
+- With a `max_fxx` past the model's `default_max_fxx` (HRRR: 19–48): only the long runs
+  (`extended_init_hours`) are candidates, the fixed rule's run is probed as well, and the
+  long run before it is the unprobed fallback. A lead past `extended_max_fxx` raises.
 
 ### load_lookups() → dict
 
