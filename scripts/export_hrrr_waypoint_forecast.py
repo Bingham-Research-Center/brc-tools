@@ -19,6 +19,10 @@ from brc_tools.nwp.waypoint_forecast import (
 LOG = logging.getLogger(__name__)
 
 DEFAULT_GROUP = "us40_dense"
+#: The file BasinWX reads as the hourly town forecast is `<this>_<group>_<init>Z.json`.
+#: It serves the newest file of that name and nothing older, so a 48 h run sent under
+#: it would be replaced an hour later by the next 18 h run.
+DEFAULT_FILE_PREFIX = "forecast_hrrr_waypoints"
 DEFAULT_UPLOAD_BUCKET = "forecasts"
 DEFAULT_OUTPUT_DIR = Path.home() / ".cache" / "brc-tools" / "basinwx"
 
@@ -41,7 +45,38 @@ def parse_args() -> argparse.Namespace:
         "--max-fxx",
         type=int,
         default=max(DEFAULT_FORECAST_HOURS),
-        help=f"Maximum forecast hour (default: {max(DEFAULT_FORECAST_HOURS)})",
+        help=(
+            f"Maximum forecast hour (default: {max(DEFAULT_FORECAST_HOURS)}). Past that "
+            "(to 48) only the 00/06/12/18Z runs qualify, and the newest of those with "
+            "its last hour published is sent; --upload then needs --file-prefix"
+        ),
+    )
+    parser.add_argument(
+        "--file-prefix",
+        default=DEFAULT_FILE_PREFIX,
+        help=(
+            f"Start of the file name (default: {DEFAULT_FILE_PREFIX}). A long run needs "
+            "its own, declared in the website manifest first"
+        ),
+    )
+    parser.add_argument(
+        "--route",
+        default=None,
+        help=(
+            "Label written to each group station as `route` (e.g. us40). Off by "
+            "default: the website must read the field before any --extra-points is sent"
+        ),
+    )
+    parser.add_argument(
+        "--extra-points",
+        action="append",
+        default=[],
+        metavar="ROUTE=ID[,ID...]",
+        help=(
+            "Waypoints off the group's line, appended after it with their own `route` "
+            "label, e.g. off_highway=altamont,neola,tabiona,bonanza. Repeatable; "
+            "needs --route"
+        ),
     )
     parser.add_argument(
         "--init-time",
@@ -83,9 +118,23 @@ def _resolve_init_time(arg: str | None, source: NWPSource, max_fxx: int) -> dt.d
     return source.latest_init(max_fxx=max_fxx)
 
 
-def _output_path(output_dir: Path, init_time: dt.datetime, group: str) -> Path:
+def _output_path(
+    output_dir: Path, init_time: dt.datetime, group: str, prefix: str = DEFAULT_FILE_PREFIX
+) -> Path:
     stamp = init_time.strftime("%Y%m%d_%H%M")
-    return output_dir / f"forecast_hrrr_waypoints_{group}_{stamp}Z.json"
+    return output_dir / f"{prefix}_{group}_{stamp}Z.json"
+
+
+def _parse_extra_points(specs: list[str]) -> dict[str, list[str]]:
+    """``["off_highway=altamont,neola"]`` -> ``{"off_highway": ["altamont", "neola"]}``."""
+    extra: dict[str, list[str]] = {}
+    for spec in specs:
+        label, sep, names = spec.partition("=")
+        ids = [name.strip() for name in names.split(",") if name.strip()]
+        if not sep or not label.strip() or not ids:
+            raise ValueError(f"--extra-points wants ROUTE=ID[,ID...], got {spec!r}")
+        extra.setdefault(label.strip(), []).extend(ids)
+    return extra
 
 
 def main() -> int:
@@ -99,7 +148,17 @@ def main() -> int:
     output_dir = Path(args.output_dir).expanduser()
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    long_run = args.max_fxx > max(DEFAULT_FORECAST_HOURS)
+    if long_run and args.upload and not args.dry_run and args.file_prefix == DEFAULT_FILE_PREFIX:
+        LOG.error(
+            "A run to f%d under %s_* would be replaced an hour later by the next "
+            "%d h run: give it its own --file-prefix (declared in the website manifest)",
+            args.max_fxx, DEFAULT_FILE_PREFIX, max(DEFAULT_FORECAST_HOURS),
+        )
+        return 2
+
     try:
+        extra_points = _parse_extra_points(args.extra_points)
         src = NWPSource("hrrr")
         init_time = _resolve_init_time(args.init_time, src, args.max_fxx)
         forecast_hours = list(range(0, args.max_fxx + 1))
@@ -122,12 +181,14 @@ def main() -> int:
             init_time=init_time,
             forecast_hours=forecast_hours,
             region=args.region,
+            route=args.route,
+            extra_points=extra_points,
         )
     except Exception as exc:
         LOG.error("HRRR waypoint forecast build failed: %s", exc)
         return 1
 
-    output_path = _output_path(output_dir, init_time, args.group)
+    output_path = _output_path(output_dir, init_time, args.group, args.file_prefix)
     with output_path.open("w", encoding="utf-8") as handle:
         json.dump(payload, handle, indent=2, allow_nan=False)
     LOG.info("Wrote %s", output_path)

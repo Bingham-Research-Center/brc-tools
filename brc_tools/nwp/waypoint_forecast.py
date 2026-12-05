@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-from typing import Iterable
+from typing import Iterable, Mapping, Sequence
 
 import numpy as np
 import xarray as xr
@@ -109,13 +109,26 @@ def build_waypoint_payload(
     forecast_hours: Iterable[int],
     region: str = DEFAULT_REGION,
     field_specs: dict[str, dict[str, object]] | None = None,
+    route: str | None = None,
+    extra_points: Mapping[str, Sequence[str]] | None = None,
 ) -> dict[str, object]:
-    """Serialise a HRRR dataset into the BasinWX waypoint-forecast JSON shape."""
+    """Serialise a HRRR dataset into the BasinWX waypoint-forecast JSON shape.
+
+    ``stations`` holds the group's members in group order. ``extra_points`` adds
+    places that are not on the group's line: a mapping of route label to waypoint ids
+    (any waypoint in ``lookups.toml``, landmarks included, since nothing here needs a
+    paired station). They follow the group, in the order given. Every station then
+    carries ``route``: the group's members get ``route``, which must be named, and
+    each extra gets its own label. A reader that draws the stations as one line can
+    then keep to one route. Without ``route`` and ``extra_points`` the payload has no
+    ``route`` key and is what it was before.
+    """
     lookups = load_lookups()
     group_cfg = lookups.get("waypoint_groups", {}).get(group)
     if group_cfg is None:
         raise ValueError(f"Unknown waypoint group {group!r}")
     all_waypoints = lookups.get("waypoints", {})
+    members = _routed_members(group_cfg, all_waypoints, route, extra_points or {})
 
     specs = field_specs or FIELD_SPECS
     init_utc = _ensure_utc(init_time)
@@ -128,7 +141,7 @@ def build_waypoint_payload(
         logger.warning("Waypoint payload %s: hours %s missing from the dataset", group, missing)
 
     stations_out: list[dict[str, object]] = []
-    for wp_name in group_cfg:
+    for wp_name, wp_route in members:
         wp = all_waypoints[wp_name]
         raw_series = extract_point_series(
             ds,
@@ -137,19 +150,20 @@ def build_waypoint_payload(
             variables=SOURCE_VARIABLES + ["wind_speed_10m", "wind_dir_10m"],
         )
         forecasts = _convert_series(raw_series, specs)
-        stations_out.append(
-            {
-                "id": wp_name,
-                "name": wp_name.replace("_", " ").title(),
-                "lat": float(wp["lat"]),
-                "lon": float(wp["lon"]),
-                "elevation_m": float(wp.get("elevation_m", float("nan")))
-                if wp.get("elevation_m") is not None
-                else None,
-                "reference_stid": wp.get("reference_stid"),
-                "forecasts": forecasts,
-            }
-        )
+        station: dict[str, object] = {
+            "id": wp_name,
+            "name": display_name(wp_name, wp),
+            "lat": float(wp["lat"]),
+            "lon": float(wp["lon"]),
+            "elevation_m": float(wp.get("elevation_m", float("nan")))
+            if wp.get("elevation_m") is not None
+            else None,
+            "reference_stid": wp.get("reference_stid"),
+        }
+        if wp_route is not None:
+            station["route"] = wp_route
+        station["forecasts"] = forecasts
+        stations_out.append(station)
 
     variable_meta = {
         name: {
@@ -173,6 +187,41 @@ def build_waypoint_payload(
         "stations": stations_out,
     }
     return payload
+
+
+def display_name(waypoint_id: str, waypoint: Mapping[str, object]) -> str:
+    """The name a reader shows for a waypoint: its ``name`` in ``lookups.toml`` when it
+    has one, else the id in title case (``fort_duchesne`` -> ``Fort Duchesne``)."""
+    name = waypoint.get("name")
+    return str(name) if name else waypoint_id.replace("_", " ").title()
+
+
+def _routed_members(
+    group_members: Sequence[str],
+    all_waypoints: Mapping[str, object],
+    route: str | None,
+    extra_points: Mapping[str, Sequence[str]],
+) -> list[tuple[str, str | None]]:
+    """(waypoint id, route label or None) for every station, group first."""
+    if extra_points and not route:
+        raise ValueError("extra_points needs route: a label for the group's own stations")
+    members: list[tuple[str, str | None]] = [(name, route) for name in group_members]
+    for label, names in extra_points.items():
+        if label == route:
+            raise ValueError(f"extra_points route {label!r} is the group's own route")
+        members.extend((name, label) for name in names)
+    ids = [name for name, _ in members]
+    unknown = sorted({name for name in ids if name not in all_waypoints})
+    if unknown:
+        raise ValueError(f"Unknown waypoints {unknown}")
+    repeated = sorted({name for name in ids if ids.count(name) > 1})
+    if repeated:
+        raise ValueError(f"Waypoints listed twice: {repeated}")
+    names = [display_name(name, all_waypoints[name]) for name in ids]
+    clashes = sorted({name for name in names if names.count(name) > 1})
+    if clashes:
+        raise ValueError(f"Two stations would be shown as {clashes}")
+    return members
 
 
 def _convert_series(
