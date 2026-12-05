@@ -58,6 +58,9 @@ Most recent init time likely to have data available.
   a NOMADS-first run never steers a fetch to NOMADS. HRRR f18 reaches S3 about 85 min after
   init, so at :50 this is the run one hour newer than the fixed rule. The three HRRR BasinWX
   exporters use it (website ask P14).
+- `.is_published(init, fxx, product=None)` is the probe itself, for a caller that must
+  check the run `latest_init` returned unprobed (the GEFS exporter: a member's last lead
+  lands about 6 h after init, the fixed rule allows 2).
 - With a `max_fxx` past the model's `default_max_fxx` (HRRR: 19–48): only the long runs
   (`extended_init_hours`) are candidates, the fixed rule's run is probed as well, and the
   long run before it is the unprobed fallback. A lead past `extended_max_fxx` raises.
@@ -96,6 +99,22 @@ or the grid has no formula yet (only Lambert and regular lat-lon do). Rotate bef
 Thermodynamics: `potential_temperature`, `saturation_vapor_pressure`, `mixing_ratio`, `theta_e`, `relative_humidity`.
 
 ---
+
+## brc_tools.nwp.gefs_precip — Basin-floor precipitation and snowfall from the GEFS ensemble
+
+One value for the Basin floor per member and six-hour window, daily totals, and the share
+of members over thresholds (website ask P32). Not a point forecast: the module docstring
+says what each number is and assumes (area mean over the cells with model terrain below
+1850 m; snow = precipitation where the categorical-snow flag is on, at a fixed 10:1;
+days 06–06 UTC; thresholds defined in inches).
+
+- `basin_floor_mask(terrain, max_elevation_m=1850, min_cells=3)` / `area_mean(field, mask)`
+- `member_series(ds, mask)` → area-mean `precip_mm`, `snow_liquid_mm` per window
+- `forecast_days(valid_end)` → `(local date, window indices)`; the first day is what is left of the day the run starts in
+- `share_at_or_over`, `percentiles_by_day`, `thresholds_table`, `build_payload`
+- `fetch_masks(init)`, `fetch_member_series(member, init, masks, max_fxx=384)` — network; a full run is about 4,000 byte-range requests, **Slurm only**
+- CLI: `scripts/export_gefs_basin_precip.py` (`--members c00,p01 --max-fxx 48` for a rehearsal). No cron runs it and BasinWX does not declare its file yet.
+- Aliases: `precip_bucket` (GEFS's own APCP bucket, six hours at leads that are multiples of 6) and `categorical_snow` for GEFS.
 
 ## brc_tools.nwp.alignment — Model/obs alignment
 
