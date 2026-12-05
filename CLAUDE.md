@@ -18,10 +18,12 @@ contract) goes to **brc-data-ops** (`docs/OPS-BACKLOG.md` there), not here.
 
 ## Current focus
 - **pelican2013 manuscript support**: the study (`latex-jrl-mjd-mdpiair-2026`) pins an exact brc-tools SHA — treat `wrf_figures.py`/`wrf_output.py`/`visualize/*` as frozen unless the study repo asks.
-- HRRR/RRFS → BasinWX ingest: four HRRR crons live, all hourly (wrappers in `brc-data-ops`), **nothing RRFS is exported**; RRFS v1 is fetchable (`NWPSource("rrfs")`). The waypoint exporter's `--route`/`--extra-points` (P31) and `--max-fxx 48 --file-prefix` (P13) are built but unscheduled: the website reads them first (brc-data-ops O17–O18). Status: `docs/nwp/ROADMAP.md`.
+- **Next: get in sync with `ubair-website` `dev`.** JRL relays hand-offs from the dev-server agent; answer each against the code and the manifest (`DATA_MANIFEST.json` in the `ubair-website` checkout) before building. State of the seam and open asks: brc-data-ops `docs/PRODUCTS.md` and `docs/OPS-BACKLOG.md`.
+- HRRR → BasinWX: four hourly HRRR crons (wrappers in `brc-data-ops`; the waypoint one sends `us40_dense` less `little_red_fox`). Built but unscheduled, the website moves first: waypoint `--route`/`--extra-points` (P31, O18) and the 48 h points file (P13, O17). **Nothing RRFS is exported**; RRFS v1 is fetchable (`NWPSource("rrfs")`). Status: `docs/nwp/ROADMAP.md`.
+- GEFS → BasinWX: Basin-floor precipitation and snowfall per member (P32) is PR #101 (`nwp/gefs_precip.py`). No job runs it and the website does not declare its file; the Slurm job, schedule and the year-round percentiles (P4) are open (brc-data-ops O12). Scheduled pushes are ops; `clyfar` and this repo supply the code.
 - Case-study pipeline (natural language → script → figures): `docs/CASE-STUDY-GUIDE.md`.
 - **WRF-input staging**: GRIB → scratch manifests/contracts for `brc-wrf`. Status, division of labour, cold-start SSOT: `docs/WRF-STAGING-STATE-PLAYBOOK.md`.
-- Next up: P26 (`frame: "earth"` on the surface wind entries; the manifest declares it since 2.5.0); the GEFS weather method for a job outside Clyfar's (P4/P32, brc-data-ops O12; scheduled pushes are ops, `clyfar` and this repo supply the code); `subh` accumulations (no alias yet). Backlog: `WISHLIST-TASKS.md`; ops work goes to brc-data-ops.
+- Also open here: P26 (`frame: "earth"` on the surface wind entries; in the manifest since 2.5.0); `subh` accumulations (no alias yet). Backlog: `WISHLIST-TASKS.md`; ops work goes to brc-data-ops.
 
 ## Repo map
 ```
