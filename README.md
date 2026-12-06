@@ -97,6 +97,12 @@ receipts). `send_json_to_server` keeps its original signature because the `clyfa
 imports it; new code uses `send_json_to_all`. Contract: [`docs/WEBSITE-INTEGRATION.md`](docs/WEBSITE-INTEGRATION.md).
 CHPC specifics: [`docs/CHPC-REFERENCE.md`](docs/CHPC-REFERENCE.md).
 
+**Logs.** The cron jobs that run this code append to `~/logs/*.log` on notchpeak1. Once a
+week `brc-data-ops` sets each log aside as `<name>.log-YYYYMMDD`, gzips it a week later and
+keeps 26 weeks, so the current file holds at most a week. Search older runs with
+`zgrep -h <text> ~/logs/<name>.log*`. How it works:
+[brc-data-ops README, "Logs"](https://github.com/Bingham-Research-Center/brc-data-ops#logs).
+
 **Keep runtime output out of the checkout.** Large reproducible data →
 `/scratch/general/vast/$USER/…`; per-user caches → `~/.cache/brc-tools/…` (or a
 `BRC_TOOLS_*_CACHE` variable); temp and lock files → `tempfile.gettempdir()`. Never
