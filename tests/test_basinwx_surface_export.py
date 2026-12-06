@@ -251,3 +251,35 @@ def test_snowfall_total_missing_at_the_analysis_hour_is_zero_not_null():
     later = _sample_raw_dataset()
     later["snowfall_1hr"] = later["snowfall_1hr"].where(later.time != later.time[1])
     assert np.isnan(prepare_surface_dataset(later, init_time=init)["snowfall_1h_mm"].isel(time=1)).all()
+
+
+def test_rotated_winds_say_they_are_earth_relative():
+    """P26: the two wind entries carry `frame: "earth"` once the rotation has marked them."""
+    raw = _sample_raw_dataset()
+    for name in ("wind_u_10m", "wind_v_10m"):
+        raw[name].attrs["wind_frame"] = "earth"  # what rotate_winds_to_earth leaves
+    prepared = downsample_surface_dataset(prepare_surface_dataset(raw), stride=1)
+    payload = build_surface_payload(
+        prepared, init_time=dt.datetime(2026, 4, 13, 12, tzinfo=dt.timezone.utc), stride=1
+    )
+
+    for name, toward in (("wind_u_10m_ms", "Eastward"), ("wind_v_10m_ms", "Northward")):
+        entry = payload["variables"][name]
+        assert entry["frame"] == "earth"
+        assert entry["label"].startswith(toward)
+        assert entry["units"] == "m/s"
+    assert "frame" not in payload["variables"]["temperature_2m_c"]
+
+
+def test_unrotated_winds_claim_no_frame():
+    """A dataset that never went through the rotation must not be labelled as if it had."""
+    from brc_tools.nwp.basinwx import FIELD_SPECS
+
+    prepared = prepare_surface_dataset(_sample_raw_dataset())
+    payload = build_surface_payload(
+        prepared, init_time=dt.datetime(2026, 4, 13, 12, tzinfo=dt.timezone.utc), stride=1
+    )
+
+    assert "frame" not in payload["variables"]["wind_u_10m_ms"]
+    assert "frame" not in payload["variables"]["wind_v_10m_ms"]
+    assert "frame" not in FIELD_SPECS["wind_u_10m_ms"]  # the shared spec is not written to
