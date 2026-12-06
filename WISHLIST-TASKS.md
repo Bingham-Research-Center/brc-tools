@@ -48,11 +48,11 @@ product on BasinWX would take is ops work, now in the `brc-data-ops` repo (creat
 
 Extend the case study toolkit for deeper diagnostics.
 
-- [ ] **GEFS weather for BasinWX outside Clyfar's job** (website P4, P32; brc-data-ops O12,
-  JRL 2026-12-04): the method here, the schedule there. Percentiles and member series
-  year-round, then precipitation and snowfall per member with the share of members over
-  thresholds. Open choices: the places, the thresholds, and how snowfall is derived (GEFS
-  has APCP, CSNOW, SNOD and WEASD, no snowfall message).
+- [ ] **P4: GEFS percentiles and member series year-round** (brc-data-ops O12). Today they
+  come only from Clyfar's winter job, so the weather page's GEFS charts go blank when Clyfar
+  pauses (about end of March). Decide whose code sends them outside the season (Clyfar's
+  `--no-clyfar` GEFS half, or an exporter here); the schedule is brc-data-ops'. The P32
+  precipitation method is done (`nwp/gefs_precip.py`, `scripts/export_gefs_basin_precip.py`).
 - [ ] GEFS ensemble workflows beyond that — spread, lagged ensemble. Config exists; no analysis code yet.
 - [ ] **Synoptic USGS-HYDRO access** — the token lacks network `mnet_id=203`, so `stream_flow`/`gage_height` queries return zero. Email `support@synopticdata.com` to add it; the workaround is built: `brc_tools.hydro` (NWIS + AWDB clients, PR #75). Fact + evidence folded into `docs/CHPC-REFERENCE.md`. `scripts/inventory_streamflow_vernal.py` lights up once granted.
 
@@ -64,36 +64,14 @@ Important before onboarding new contributors.
 - [ ] Pre-commit hooks for code quality.
 - [ ] `CONTRIBUTING.md` with git workflow (document for range of experience levels).
 
-## Priority 5: Documentation and agent onboarding
+## Priority 5: Documentation
 
-Deferred from Phase 2 of the dual-site fan-out work (2026-04-23); parked
-here so the next cold-start agent knows to tackle it.
+- [ ] **Roadmap** — a short doc of the next 6–12 months in outcome terms, not task lists.
 
-- [ ] **Roadmap brainstorm** — prepare a small doc (`docs/ROADMAP.md` or
-  similar) that captures the next 6–12 months of work in outcome terms, not
-  task lists. Input to the CLAUDE.md overhaul.
+## Elsewhere (listed so they are not lost; not this repo's work)
 
-## Priority 6: Seasonal ops (pause/resume)
-
-- [ ] **Clyfar's winter job is live again** (crontab, since 2026-11-20) and fans out
-  through `send_json_to_all`. Comment it out again around the end of March 2027.
-- [ ] **Cron runs in Mountain time, not UTC** (no `CRON_TZ`), so every model-tied job
-  shifts an hour against its cycle at each DST change. Decide in `brc-data-ops` (O5).
-- [ ] **UDOT camera scraper** (GH #53) — its branch was deleted 2026-11-21; the commit is
-  kept as tag `archive/michael-image-gathering`.
-
-## Priority 7: CHPC infra hygiene (from 2026-05-13 sanity check)
-
-Triggered by the live audit on notch392; details in
-`brc-knowledge/scholarium/reference-base/chpc/chpc-team-resource-inventory.md`
-(§4 Live mount status, §6 real-world note). Cross-repo items kept here so
-the brc-tools cold-start agent surfaces them.
-
-- [ ] **clyfar `storage_inventory.sh` ARCHIVE_BASE off broken volume**
-  (cross-repo) — `clyfar/scripts/storage_inventory.sh:50` hardcodes
-  `lawson-group5/clyfar`, which silently reports `N/A` while group5 is
-  unreachable. Fix path or unbreak the mount.
-- [ ] **clyfar `submit_clyfar.sh` → owned `lawson-np` partition**
-  (cross-repo) — currently uses `notchpeak-shared-short` (8h, preemptible).
-  Owned partition gives 14d walltime, no preemption, no fairshare cost.
-  Trivial sbatch header swap.
+- Seasonal Clyfar pause (about end of March) and `CRON_TZ` (O5): brc-data-ops.
+- `clyfar/scripts/submit_clyfar.sh` still runs on `notchpeak-shared-short`; the owned
+  `lawson-np` partition has a 14-day limit and no preemption. Clyfar's call (it is frozen).
+- **UDOT camera scraper** (GH #53): branch deleted 2026-11-21, commit kept as tag
+  `archive/michael-image-gathering`.

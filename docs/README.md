@@ -7,10 +7,11 @@ Project documentation. Topical files only — agent context lives in
 - **API-REFERENCE.md** — full module / function reference.
 - **API-CLIENTS.md** — external API wrappers (FlightAware, FR24, Perplexity, Mistral, soundings, EPA AQS AirData) under `brc_tools/api/`.
 - **CASE-STUDY-GUIDE.md** — how to write a case-study script.
-- **CHPC-REFERENCE.md** — canonical CHPC account, partitions, salloc, cron (incl. HRRR upload).
+- **CHPC-REFERENCE.md** — brc-tools-specific CHPC notes: envs, exports, Synoptic token rotation, a copy of the cron lines (the crontab itself is `brc-data-ops`').
 - **CROSS-REPO-SYNC.md** — protocol for keeping the four sibling repos aligned.
 - **WEBSITE-INTEGRATION.md** — BasinWX upload contract (endpoint, auth, dataTypes, schemas).
-- **ENVIRONMENT-SETUP.md** — venv/conda setup for new team members.
+- **ENVIRONMENT-SETUP.md** — venv/conda setup for new team members, and every environment variable brc-tools reads.
+- **SKILLS.md** — the Claude Code skills: which of the three WRF engines answers which question, example prompts, and the figure families.
 - **MODIS-CONTEXT-RENDERER.md** — host-neutral NASA CMR/GIBS MODIS timing,
   rendering, caching, and provenance workflow.
 - **WRF-STAGING-STATE-PLAYBOOK.md** — the single WRF cold-start handoff + state packet **and** the full staging detail/proof reference (start here for the WRF lane; absorbed the former WRF-INPUT-STAGING.md).

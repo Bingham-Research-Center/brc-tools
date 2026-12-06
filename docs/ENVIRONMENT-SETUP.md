@@ -97,7 +97,7 @@ The `.env` file stores sensitive information like API keys:
 ```bash
 # .env.example shows what you need:
 SYNOPTIC_TOKEN=your_token_here
-DATA_UPLOAD_API_KEY=your_32char_hex_key_here
+DATA_UPLOAD_API_KEY=your_hex_key_here   # 32-128 hex characters
 
 # The actual .env file is gitignored (never uploaded)
 # Each team member has their own .env locally
@@ -112,6 +112,25 @@ load_dotenv()  # This loads your .env file
 
 api_key = os.getenv('SYNOPTIC_TOKEN')
 ```
+
+### Every environment variable brc-tools reads
+
+| Var | Purpose | Required? |
+|-----|---------|-----------|
+| `DATA_UPLOAD_API_KEY` | BasinWX upload auth (32–128 hex characters) | for uploads |
+| `BASINWX_API_URLS` | BasinWX upload URL(s), comma-separated for fan-out; overrides `~/.config/ubair-website/website_url(s)` | optional |
+| `SYNOPTIC_TOKEN` | Synoptic obs. Unset on CHPC: the token lives in `~/.config/SynopticPy/config.toml` (0600); rotation in `docs/CHPC-REFERENCE.md` | for obs |
+| `FLIGHTAWARE_API_KEY`, `FR24_API_KEY` | aviation clients in `brc_tools.api` (FR24 is a skeleton) | aviation only |
+| `PERPLEXITY_API_KEY`, `MISTRAL_API_KEY` | LLM clients + the `.mcp.json` MCP servers | optional |
+| `BASINWX_UPLOAD_ATTEMPTS`, `BASINWX_RECEIPTS_LOG`, `BASINWX_VERIFY_UPLOADS` | upload attempts (default 3), receipts file, post-upload check; `docs/WEBSITE-INTEGRATION.md` | optional |
+| `BRC_HYDRO_CACHE` | USGS/NRCS raw pages + parquet (`brc_tools.hydro`); default `~/.cache/brc-tools/hydro` | optional |
+| `BRC_TOOLS_{HERBIE,HRRR,MODIS,AQS,GOES,TERRAIN}_CACHE`, `BRC_TOOLS_BASEMAP_DIR`, `BRC_TOOLS_LOCK_DIR` | cache and lock directories; defaults live in each module (basemap staged once via `scripts/fetch_basemap.dtn.slurm`) | optional |
+| `BRC_TOOLS_OUTPUT_DIR` | where figures land (default: group6 `brc-tools-output`) | optional |
+| `BRC_TOOLS_HTTP_IPV4_ONLY` | force IPv4 on direct downloads (a CHPC workaround) | optional |
+
+All `brc_tools.api` clients read their key through `brc_tools.api._auth.load_api_key(VAR)`
+(environment only). The Synoptic archive and ledger roots are caller-supplied
+(`obs.research`, `obs.budget`), not variables.
 
 ## What are ruff and mypy?
 
