@@ -7,7 +7,7 @@ Project documentation. Topical files only — agent context lives in
 - **API-REFERENCE.md** — full module / function reference.
 - **API-CLIENTS.md** — external API wrappers (FlightAware, FR24, Perplexity, Mistral, soundings, EPA AQS AirData) under `brc_tools/api/`.
 - **CASE-STUDY-GUIDE.md** — how to write a case-study script.
-- **CHPC-REFERENCE.md** — brc-tools-specific CHPC notes: envs, exports, Synoptic token rotation, a copy of the cron lines (the crontab itself is `brc-data-ops`').
+- **CHPC-REFERENCE.md** — brc-tools-specific CHPC notes: envs, exports, Synoptic token rotation, which command line each `brc-data-ops` job runs here (the crontab itself is `brc-data-ops`').
 - **CROSS-REPO-SYNC.md** — protocol for keeping the four sibling repos aligned.
 - **WEBSITE-INTEGRATION.md** — BasinWX upload contract (endpoint, auth, dataTypes, schemas).
 - **ENVIRONMENT-SETUP.md** — venv/conda setup for new team members, and every environment variable brc-tools reads.
