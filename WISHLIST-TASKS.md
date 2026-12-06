@@ -37,8 +37,6 @@ Issue #10 is closed: four HRRR jobs upload on cron and RRFS is fetchable. What a
 product on BasinWX would take is ops work, now in the `brc-data-ops` repo (created
 2026-11-21; `docs/OPS-BACKLOG.md` there). Left here:
 
-- [ ] **P26: say the wind frame in the surface file** — `frame: "earth"` on `wind_u_10m_ms` and
-  `wind_v_10m_ms` in `basinwx.FIELD_SPECS`; the website manifest declares the key since 2.5.0.
 - [ ] **Sub-hourly accumulations** — `NWPSource` keeps the `subh` 15-min axis (GH #82), but
   only for instantaneous fields: HRRR `subh` precip is 15-min buckets, RRFS's runs from the
   top of the hour, and no alias describes either. Needed only if a `subh` product wants precip.

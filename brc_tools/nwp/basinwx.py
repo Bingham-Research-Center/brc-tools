@@ -107,6 +107,14 @@ OPTIONAL_FIELDS: dict[str, tuple[str, float, float | None, float | None]] = {
     "rh_2m_pct": ("rh_2m", 1.0, 0.0, 100.0),
 }
 
+#: What a wind component is called once `rotate_winds_to_earth` has marked it. The
+#: website manifest (`frame` on the two wind entries, since 2.5.0) reads `frame: "earth"`
+#: as "toward true east/north"; a file without it says nothing either way.
+EARTH_WIND_LABELS = {
+    "wind_u_10m_ms": "Eastward wind (10 m, earth-relative)",
+    "wind_v_10m_ms": "Northward wind (10 m, earth-relative)",
+}
+
 GRID_PRECISION = 2
 INDEX_FILENAME = "forecast_hrrr_surface_layers_index.json"  # the HRRR name; see _index_filename
 
@@ -239,7 +247,7 @@ def build_surface_payload(
             "lons": _flatten_rounded(lon_grid, GRID_PRECISION),
         },
         "field_shape": field_shape,
-        "variables": {name: FIELD_SPECS[name] for name in _fields_present(ds)},
+        "variables": {name: _variable_entry(name, ds[name]) for name in _fields_present(ds)},
         "fields": {},
     }
 
@@ -483,6 +491,20 @@ def _fields_present(ds: xr.Dataset) -> list[str]:
         name for name in FIELD_SPECS
         if name not in OPTIONAL_FIELDS or name in ds.data_vars
     ]
+
+
+def _variable_entry(name: str, field: xr.DataArray) -> dict[str, object]:
+    """The `variables` entry of one field: its FIELD_SPECS, plus the wind frame.
+
+    A wind component says `frame: "earth"` only when the array itself carries the mark
+    `rotate_winds_to_earth` leaves, so a dataset that was never rotated cannot be
+    labelled as if it had been.
+    """
+    entry = dict(FIELD_SPECS[name])
+    if name in EARTH_WIND_LABELS and field.attrs.get("wind_frame") == "earth":
+        entry["label"] = EARTH_WIND_LABELS[name]
+        entry["frame"] = "earth"
+    return entry
 
 
 def _maybe_field(ds: xr.Dataset, name: str, template: xr.DataArray, fill_value: float) -> xr.DataArray:
