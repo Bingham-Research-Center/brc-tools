@@ -25,6 +25,34 @@ air-quality and weather pages. Almost everything in the package hangs off that o
 
 Open work: [`WISHLIST-TASKS.md`](WISHLIST-TASKS.md).
 
+## What is for what
+
+Across the repos (the label says what kind of repo it is):
+
+| Repo | Kind | For |
+|---|---|---|
+| **brc-tools** (this one) | **source**: methods library | fetching, processing, payload builders, the upload client, figure engines. It schedules nothing |
+| [`brc-data-ops`](https://github.com/Bingham-Research-Center/brc-data-ops) (private) | **ops** | the crontab, cron wrappers, Slurm jobs and run books: when and where the code here runs |
+| [`ubair-website`](https://github.com/Bingham-Research-Center/ubair-website) | **site** | BasinWX and its `DATA_MANIFEST.json`, the contract every uploaded file keeps |
+| [`clyfar`](https://github.com/Bingham-Research-Center/clyfar) | **source**: ozone model (frozen) | the ozone forecast; imports `brc_tools.download.push_data` |
+| [`brc-wrf`](https://github.com/Bingham-Research-Center/brc-wrf) | **source**: WRF runs | consumes the staging sidecars; imports `brc_tools.visualize.grid` |
+| [`latex-jrl-mjd-mdpiair-2026`](https://github.com/Bingham-Research-Center/latex-jrl-mjd-mdpiair-2026) | **study** | the pelican2013 manuscript; owns its case TOMLs and figure inventory |
+| [`brc-knowledge`](https://github.com/Bingham-Research-Center/brc-knowledge) (private) | **reference** | CHPC facts and validated Slurm templates |
+
+Inside this repo:
+
+| Path | Kind | For |
+|---|---|---|
+| [`brc_tools/`](brc_tools/) | **library** | the importable package; module by module in [`docs/API-REFERENCE.md`](docs/API-REFERENCE.md) |
+| `scripts/export_*.py` | **entry points run by ops** | the BasinWX exporters. The `brc-data-ops` crons call them, so their command lines are a seam |
+| [`scripts/`](scripts/) (the rest) | **entry points run by hand** | case studies, figure engines, WRF staging, fetchers; each `*.slurm` beside one is its CHPC job |
+| [`tests/`](tests/) | **tests** | pytest; run suites on a compute node ([`docs/CHPC-REFERENCE.md`](docs/CHPC-REFERENCE.md)) |
+| [`docs/`](docs/) | **docs** | one doc per topic, indexed in [`docs/README.md`](docs/README.md) |
+| [`data/schema/`](data/schema/) | **fixtures** | committed schema and one sample file. Runtime data never goes here |
+
+A change to *what* a product contains is a PR here. *When or where* it runs is a PR in
+`brc-data-ops`. A new file or field starts in the website's manifest.
+
 ## Installation
 
 ```bash
@@ -59,11 +87,10 @@ See `scripts/` for full case-study examples.
 ## Operations (skip on day one)
 
 On CHPC, the checkout `~/gits/brc-tools` is the code the BasinWX crons run, so it stays
-on `main` and clean; feature work happens in a worktree. **The crontab, cron wrappers and
-schedules live in the private [`brc-data-ops`](https://github.com/Bingham-Research-Center/brc-data-ops)
-repo.** Its wrappers run the export entry points in `scripts/` (`export_hrrr_*.py`) and
-`python -m brc_tools.download.get_road_forecast`, so those command lines are a cross-repo seam.
-The observation job (`brc_tools/download/get_map_obs.py`) is still a direct crontab line.
+on `main` and clean; feature work happens in a worktree. The crons themselves are in
+`brc-data-ops` (table above). Besides `scripts/export_*.py` they run
+`python -m brc_tools.download.get_road_forecast`, and the observation job
+(`brc_tools/download/get_map_obs.py`) is still a direct crontab line.
 
 Uploads go through `brc_tools/download/push_data.py` (fan-out to several hosts, retries,
 receipts). `send_json_to_server` keeps its original signature because the `clyfar` repo
