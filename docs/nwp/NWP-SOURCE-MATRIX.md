@@ -118,6 +118,13 @@ What updating `2025.11.3 → 2026.3.0` bought:
 for the `rap_historical` typo if RAP Herbie support matters later. Env recipe →
 `docs/ENVIRONMENT-SETUP.md`.
 
+**No request timeouts (2026.3.0 and 2026.10.0).** Herbie's index download
+(`requests.get(self.idx)`) and file checks (`requests.head(url)`) pass no timeout, so one
+silent S3 connection can block a job indefinitely: four cron runs sat for 2–3 days on
+18–19 Nov 2026. `brc_tools.nwp._http.ensure_request_timeouts()` gives those calls a timeout;
+`NWPSource`, `hrrr_access` and the funnel call it, and new code that calls Herbie directly
+must call it too. Re-check after each Herbie upgrade.
+
 ## Out of Herbie's scope: ground radar (NEXRAD Level-II)
 
 Not an NWP source and deliberately **not** a `[models.*]` entry, so
