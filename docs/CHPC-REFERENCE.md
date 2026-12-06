@@ -85,50 +85,25 @@ and keep the log 0600. Never park a token in `~/.bashrc*`, commented out or
 otherwise: two mislabelled `DATA_UPLOAD_API_KEY` comments there held the
 Synoptic token until the 2026-08-26 rotation.
 
-## Cron jobs (active production)
+## Cron jobs: what they run from this repo
 
-`~/.bashrc`, `~/gits/`, `~/logs/` are CHPC-side paths in the lines below.
+The crontab, its wrappers and their schedules are `brc-data-ops`': its
+`crontab/notchpeak1.crontab` is the reviewed copy, and its run book covers backups and
+rollback. This doc keeps no copy of the lines (the one it had went stale with every
+change). What matters here is the seam: the command lines those jobs run in this tree.
 
-```bash
-# Observations — every 5 min. Must run from notchpeak1 (login node);
-# compute nodes can't reach external APIs. See [[ops_cron_host]] memory.
-# Env is clyfar-nov2025 (NOT brc-tools-2026) — test changes to the obs
-# path in BOTH envs before committing to the production checkout.
-*/5 * * * * /bin/bash -c 'source ~/.bashrc_basinwx && source ~/software/pkg/miniforge3/etc/profile.d/conda.sh && conda activate clyfar-nov2025 && python ~/gits/brc-tools/brc_tools/download/get_map_obs.py >> ~/logs/obs.log 2>&1'
+| Job (in `brc-data-ops`) | Runs in this tree | Env |
+|---|---|---|
+| observations, every 5 min (a direct crontab line) | `brc_tools/download/get_map_obs.py` | `clyfar-nov2025`, not `brc-tools-2026`: test a change to the obs path in both |
+| `cron/run_road_forecast_push.sh` | `python -m brc_tools.download.get_road_forecast` | `brc-tools-2026` |
+| `cron/run_hrrr_surface_push.sh` | `scripts/export_hrrr_surface_layers.py` | `brc-tools-2026-11` (pilot since 2026-11-21) |
+| `cron/run_hrrr_waypoint_push.sh`, `cron/run_hrrr_points48_push.sh` | `scripts/export_hrrr_waypoint_forecast.py` | `brc-tools-2026` |
+| `cron/run_hrrr_kvel_crosswind_push.sh` | `scripts/export_hrrr_kvel_crosswind.py` | `brc-tools-2026` |
+| `slurm/gefs_basin_precip.slurm` (a Slurm job, since 2026-12-06) | `scripts/export_gefs_basin_precip.py` | `brc-tools-2026` |
 
-# HRRR road forecast — hourly (website hard-rejects init_time > 3 h)
-20 * * * * ~/gits/brc-data-ops/cron/run_road_forecast_push.sh
-
-# HRRR surface layers — hourly, newest run only, since 2026-12-05 (website P11).
-# PILOT since 2026-11-21 on env brc-tools-2026-11 (Herbie 2026.10.0); revert by
-# dropping the CONDA_ENV= prefix.
-45 * * * * CONDA_ENV=brc-tools-2026-11 ~/gits/brc-data-ops/cron/run_hrrr_surface_push.sh
-
-# HRRR waypoint forecast — hourly
-50 * * * * ~/gits/brc-data-ops/cron/run_hrrr_waypoint_push.sh
-
-# HRRR 48 h points — the 00/06/12/18Z runs, since 2026-12-05 (website P13).
-# MST: fires 02:10, 08:10, 14:10, 20:10 UTC. Under MDT move it an hour later.
-10 1,7,13,19 * * * ~/gits/brc-data-ops/cron/run_hrrr_points48_push.sh
-
-# HRRR KVEL crosswind (15-min subh) — hourly
-55 * * * * ~/gits/brc-data-ops/cron/run_hrrr_kvel_crosswind_push.sh
-
-# Clyfar forecasts — SEASONAL, comment out ~end of March, re-enable ~October
-15 3,9,15,21 * * * /bin/bash -c 'source ~/.bashrc_basinwx && export PATH=$PATH:/uufs/notchpeak.peaks/sys/installdir/slurm/std/bin && cd ~/gits/clyfar && sbatch scripts/submit_clyfar.sh >> ~/logs/clyfar_submit.log 2>&1'
-```
-
-**Times are notchpeak1 local time (America/Denver): the crontab sets no `CRON_TZ`.**
-Clyfar's `15 3,9,15,21` is 10:15/16:15/22:15/04:15 UTC under MST and an hour earlier
-under MDT; the hourly lines are the same minute in both. This block matches `crontab -l`
-on notchpeak1 as read 2026-12-05 (six jobs).
-**The crontab and the four HRRR wrappers belong to `brc-data-ops` since 2026-11-21**:
-its `crontab/notchpeak1.crontab` is the reviewed copy, its `cron/` holds the wrappers
-(each with a 40-min time limit), and its runbook covers backups and rollback. The
-wrappers `cd` into this tree and run `scripts/export_hrrr_*.py` and
-`python -m brc_tools.download.get_road_forecast`, so those CLIs are a seam: change
-them in step with brc-data-ops. Every model job is HRRR: nothing fetches or uploads
-RRFS. The wrappers default to `CONDA_ENV=brc-tools-2026`, whose Herbie (2026.3.0)
+Change one of these command lines in step with `brc-data-ops`. The crontab runs in
+notchpeak1 local time (America/Denver, no `CRON_TZ`). Nothing fetches or uploads RRFS on
+a schedule; the wrappers default to `CONDA_ENV=brc-tools-2026`, whose Herbie (2026.3.0)
 cannot reach the operational RRFS feed.
 
 The repo checkout `~/gits/brc-tools` **is production** for these jobs — the

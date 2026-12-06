@@ -137,8 +137,9 @@ mark `rotate_winds_to_earth` leaves, so a file can never claim a rotation that d
 
 **`forecast_gefs_precip_*`** — `POST /api/upload/forecasts`, filename
 `forecast_gefs_precip_<YYYYMMDD_HHMMZ>.json`, one a GEFS run, about 36 KB (website ask
-P32). **Not in the manifest and read by nothing yet**: the website declares it from a real
-file. The keys answer the website's nine comments of 2026-12-05; what each number assumes
+P32). In the manifest as `gefs_precip` since 2.8.0 and sent by a Slurm job four times a day
+since 2026-12-06 (brc-data-ops `slurm/gefs_basin_precip.slurm`); no page reads it yet. The
+keys answer the website's nine comments of 2026-12-05; what each number assumes
 is in the docstring of `brc_tools/nwp/gefs_precip.py`.
 ```jsonc
 { "model": "gefs", "product": "basin_precip", "region": "uinta_basin",
@@ -182,7 +183,7 @@ are often one run apart and must not be required to match.
 
 | dataType / product | Producer | Wrapper (brc-data-ops `cron/`) | Bucket |
 |---|---|---|---|
-| `forecast_gefs_precip_*` | `scripts/export_gefs_basin_precip.py` | *(none yet: a Slurm job, brc-data-ops O12)* | `forecasts` |
+| `forecast_gefs_precip_*` | `scripts/export_gefs_basin_precip.py` | `run_gefs_precip_submit.sh` submits `slurm/gefs_basin_precip.slurm` | `forecasts` |
 | `road-forecast` | `brc_tools/download/get_road_forecast.py` | `run_road_forecast_push.sh` | `road-forecast` |
 | `forecast_hrrr_kvel_crosswind_*` | `scripts/export_hrrr_kvel_crosswind.py` | `run_hrrr_kvel_crosswind_push.sh` | `forecasts` |
 | `forecast_hrrr_surface_layers_*` | `scripts/export_hrrr_surface_layers.py` | `run_hrrr_surface_push.sh` | `forecasts` |

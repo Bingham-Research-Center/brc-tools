@@ -46,11 +46,6 @@ product on BasinWX would take is ops work, now in the `brc-data-ops` repo (creat
 
 Extend the case study toolkit for deeper diagnostics.
 
-- [ ] **P4: GEFS percentiles and member series year-round** (brc-data-ops O12). Today they
-  come only from Clyfar's winter job, so the weather page's GEFS charts go blank when Clyfar
-  pauses (about end of March). Decide whose code sends them outside the season (Clyfar's
-  `--no-clyfar` GEFS half, or an exporter here); the schedule is brc-data-ops'. The P32
-  precipitation method is done (`nwp/gefs_precip.py`, `scripts/export_gefs_basin_precip.py`).
 - [ ] GEFS ensemble workflows beyond that — spread, lagged ensemble. Config exists; no analysis code yet.
 - [ ] **Synoptic USGS-HYDRO access** — the token lacks network `mnet_id=203`, so `stream_flow`/`gage_height` queries return zero. Email `support@synopticdata.com` to add it; the workaround is built: `brc_tools.hydro` (NWIS + AWDB clients, PR #75). Fact + evidence folded into `docs/CHPC-REFERENCE.md`. `scripts/inventory_streamflow_vernal.py` lights up once granted.
 
