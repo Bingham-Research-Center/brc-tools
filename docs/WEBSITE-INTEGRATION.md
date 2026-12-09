@@ -187,7 +187,10 @@ TAF, from the Aviation Weather Center's keyless API:
       "taf": { "issued": "Z", "valid_from": "Z", "valid_to": "Z", "raw": "TAF KVEL …" } } ] }  // KVEL only; null when none
 ```
 A failed METAR request sends nothing (exit 1): a file with every `latest` null would read as
-four silent stations. A failed TAF request sends `taf: null` and logs why. AWC's `fltCat` is
+four silent stations. An answer with no report for any airport (AWC's 204) is treated the same
+way; one airport without a report among others that have them is sent with `latest: null`.
+A `sky` layer carries only FEW, SCT, BKN, OVC, VV, CLR or SKC. A failed TAF request sends
+`taf: null` and logs why. AWC's `fltCat` is
 never sent. The website's `chpc_uploader.py --validate-only` cannot check this file: it holds
 `observations` to the station feed's array schema.
 

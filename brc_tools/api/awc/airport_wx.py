@@ -24,6 +24,9 @@ LOG = logging.getLogger(__name__)
 TAF_AIRPORTS = ("KVEL",)
 CEILING_COVERS = ("BKN", "OVC", "VV")
 CLEAR_COVERS = ("CLR", "SKC")
+#: The covers the contract carries. AWC's JSON may name others (``OVX`` for an obscured
+#: sky, whose height the report gives as ``VV``): those layers are not sent.
+KNOWN_COVERS = ("FEW", "SCT", "BKN", "OVC", "VV") + CLEAR_COVERS
 
 _AT_LEAST = re.compile(r"^(\d+(?:\.\d+)?)\+$")
 _NUMBER = re.compile(r"^(?:(\d+)\s+)?(\d+)/(\d+)$|^(\d+(?:\.\d+)?)$")
@@ -86,7 +89,7 @@ def _latest(report: dict) -> dict:
     sky = parse_sky(report)
     return {
         "time": _unix_isoz(report["obsTime"]),
-        "raw": report.get("rawOb", ""),
+        "raw": report.get("rawOb") or "",
         "visibility_sm": visibility,
         "visibility_at_least": at_least,
         "visibility_below": below,
@@ -147,8 +150,16 @@ def parse_sky(report: dict) -> list[dict] | None:
     sky = []
     for cloud in report.get("clouds") or []:
         cover = cloud.get("cover")
-        if cover:
-            sky.append({"cover": str(cover), "base_ft_agl": _int_or_none(cloud.get("base"))})
+        if not cover:
+            continue
+        if cover not in KNOWN_COVERS:
+            # Quiet for OVX when the report has its VV (taken from the raw text below).
+            level = logging.DEBUG if cover == "OVX" and any(
+                g["cover"] == "VV" for g in raw_groups) else logging.WARNING
+            LOG.log(level, "%s %s: cover %r is not one the contract carries; layer left out",
+                    report.get("icaoId"), report.get("obsTime"), cover)
+            continue
+        sky.append({"cover": str(cover), "base_ft_agl": _int_or_none(cloud.get("base"))})
     from_raw = [g for g in raw_groups if g["cover"] not in CLEAR_COVERS]
     if not any(layer["cover"] == "VV" for layer in sky):
         sky.extend(g for g in from_raw if g["cover"] == "VV")

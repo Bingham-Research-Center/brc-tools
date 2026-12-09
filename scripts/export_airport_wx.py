@@ -5,7 +5,9 @@ TAF, from the Aviation Weather Center's keyless Data API (two requests). Contrac
 ubair-website ``DATA_MANIFEST.json`` ``observations.products.airport_wx``.
 
 A failed METAR request writes and sends nothing (exit 1): a file with every ``latest``
-null would read as four silent stations. A failed TAF request sends the file with
+null would read as four silent stations. So does an answer with no report for any of the
+airports (AWC's 204, or an empty list): four stations silent for 12 h is far less likely
+than a fault at AWC, and the last good file stays. A failed TAF request sends the file with
 ``taf: null``. The website's ``chpc_uploader.py --validate-only`` cannot check this file:
 it holds ``observations`` to the station feed's array schema.
 """
@@ -87,6 +89,10 @@ def main(argv: list[str] | None = None) -> int:
 
     now = dt.datetime.now(dt.timezone.utc)
     payload = awc.build_airport_wx_payload(metars, tafs, airports, now)
+    if not any(entry["latest"] or entry["history"] for entry in payload["airports"]):
+        LOG.error("Airport weather: AWC answered with no report for any of %s in %d h; "
+                  "nothing written", ",".join(airports), HISTORY_HOURS)
+        return 1
     for entry in payload["airports"]:
         latest = entry["latest"] or {}
         LOG.info("%s: latest %s ceiling %s visibility %s (%d reports)", entry["id"],

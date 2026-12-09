@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import logging
 import re
 from pathlib import Path
 
@@ -134,6 +135,29 @@ def test_a_failed_metar_request_writes_nothing(exporter, awc_api, tmp_path):
     assert exporter.main(["--dry-run", "--output-dir", str(tmp_path)]) == 1
     assert list(tmp_path.iterdir()) == []
     assert TAF_URL not in [c["url"] for c in awc_api["calls"]]
+
+
+@pytest.mark.parametrize("answer", [FakeResponse(status=204, body=b""), FakeResponse(body=b"[]")])
+def test_no_report_for_any_airport_writes_nothing(exporter, awc_api, tmp_path, answer, caplog, monkeypatch):
+    # AWC answers 204 when it has nothing: for four airports over 12 h that is a fault at
+    # AWC, and a file of four blank stations would replace the last good one.
+    awc_api["answers"][METAR_URL] = [answer]
+    sent = []
+    monkeypatch.setattr(push_data, "load_config_urls", lambda: ("k" * 32, ["https://a.example"]))
+    monkeypatch.setattr(push_data, "send_json_to_all", lambda *a, **k: sent.append(a))
+    with caplog.at_level(logging.ERROR):
+        assert exporter.main(["--upload", "--output-dir", str(tmp_path)]) == 1
+    assert list(tmp_path.iterdir()) == [] and sent == []
+    assert "no report for any of" in caplog.text
+
+
+def test_one_silent_airport_among_reporting_ones_is_still_sent(exporter, awc_api, tmp_path):
+    reports = json.loads((FIXTURES / "metar_20261208.json").read_bytes())
+    kept = [r for r in reports if r["icaoId"] != "KU69"]
+    awc_api["answers"][METAR_URL] = [FakeResponse(body=json.dumps(kept).encode())]
+    assert exporter.main(["--dry-run", "--output-dir", str(tmp_path)]) == 0
+    silent = _only_file(tmp_path)["airports"][3]
+    assert silent["id"] == "KU69" and silent["latest"] is None and silent["history"] == []
 
 
 def test_a_failed_taf_request_still_sends_the_file(exporter, awc_api, tmp_path):

@@ -172,6 +172,30 @@ def test_empty_clouds_with_layers_in_the_report_uses_the_report(caplog):
     assert "clouds is empty" in caplog.text
 
 
+def test_an_obscured_sky_in_the_json_is_one_vv_layer_and_no_warning(caplog):
+    # The old ADDS feed wrote a vertical visibility as cover OVX; the report's VV is sent.
+    report = _report("METAR KVEL 082035Z AUTO 00000KT 1/4SM FG VV002 M03/M03 A3035 RMK AO2",
+                     visib=0.25, clouds=[{"cover": "OVX", "base": 0}])
+    with caplog.at_level(logging.WARNING):
+        assert parse_sky(report) == [{"cover": "VV", "base_ft_agl": 200}]
+    assert caplog.text == ""
+
+
+def test_a_cover_the_contract_does_not_carry_is_left_out_and_logged(caplog):
+    report = _report("METAR K74V 082035Z AUTO 10006KT 9SM BKN029 00/M04 A3035",
+                     clouds=[{"cover": "XYZ", "base": 100}, {"cover": "BKN", "base": 2900}])
+    with caplog.at_level(logging.WARNING):
+        assert parse_sky(report) == [{"cover": "BKN", "base_ft_agl": 2900}]
+    assert "'XYZ' is not one the contract carries" in caplog.text
+
+
+def test_a_null_raw_report_is_sent_as_an_empty_string():
+    report = _report("METAR KVEL 082035Z AUTO 00000KT 10SM CLR M03/M03 A3035")
+    report["rawOb"] = None
+    latest = build_airport_wx_payload([report], [], ["KVEL"], NOW)["airports"][0]["latest"]
+    assert latest["raw"] == "" and latest["sky"] is None
+
+
 def test_a_difference_between_clouds_and_the_report_is_logged(caplog):
     report = _report("METAR K74V 082035Z AUTO 10006KT 9SM BKN029 00/M04 A3035",
                      clouds=[{"cover": "BKN", "base": 3900}])
