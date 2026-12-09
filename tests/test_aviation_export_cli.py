@@ -114,8 +114,9 @@ def test_winds_that_never_arrive_send_nothing_and_exit_1(exporter, tmp_path, mon
     # End to end through the real fetch: gust still arrives, the 10 m wind never does.
     import time
 
-    from brc_tools.nwp import source
     from _nwp_fakes import fail_when, lambert_grid, make_fake_herbie
+
+    from brc_tools.nwp import source
 
     monkeypatch.setenv("BRC_TOOLS_LOCK_DIR", str(tmp_path / "locks"))
     monkeypatch.delenv("BRC_TOOLS_HERBIE_CACHE", raising=False)

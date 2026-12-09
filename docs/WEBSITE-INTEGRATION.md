@@ -134,6 +134,66 @@ partial data, not a failure.
 > `359` → `Rwy35`) alongside a **MAJOR `DATA_MANIFEST.json` bump**. Both sides have
 > since shipped and the kvel cron is installed (`55 * * * *`).
 
+**`forecast_nbm_airports_*`** — `POST /api/upload/forecasts`, filename
+`forecast_nbm_airports_<YYYYMMDD_HHMMZ>.json`, stamped with the NBM run (manifest 2.12.0,
+`nbm_airports`). NBM's calibrated chances of a low ceiling and of low visibility at the four
+airports, from its station text bulletins:
+```jsonc
+{ "model": "nbm", "product": "airport_flight_chances", "init_time": "Z", "generated_at": "Z",
+  "airports": [                       // KVEL, K74V, K4V0, KU69; one missing from both bulletins is left out
+    { "id": "KVEL",
+      "hourly":       { "valid_times": ["Z", ..],   // NBH: init + 1 h .. + 25 h
+                        "chance_pct": { "cig_mvfr": [58, ..], "cig_ifr": [..], "cig_lifr": [..],
+                                        "vis_mvfr": [..], "vis_ifr": [..], "vis_lifr": [..] } },
+      "three_hourly": { "valid_times": ["Z", ..],   // NBS leads after the last hourly one
+                        "chance_pct": { "cig_ifr": [..], "vis_ifr": [null, ..] } } } ] }
+```
+Whole percents; `null` where the bulletin prints `-99` or a blank. No `nbm_version`: neither
+the path nor the header gives one. The three-hourly part has 15 or 16 steps depending on the
+run hour, and NBS prints `-99` for the visibility chance at its later leads on some runs
+(2026-12-08 23Z: every lead past +34 h).
+
+**`forecast_refs_airports_*`** — `POST /api/upload/forecasts`, filename
+`forecast_refs_airports_<YYYYMMDD_HHMMZ>.json`, stamped with the REFS run (manifest 2.12.0,
+`refs_airports`). How many members of REFS have a low ceiling or low visibility at each
+airport and lead. A count of members, never a chance:
+```jsonc
+{ "model": "refs", "product": "airport_flight_members", "init_time": "Z", "generated_at": "Z",
+  "airports": [                                   // KVEL, K74V, K4V0, KU69
+    { "id": "KVEL", "lat": 40.4408, "lon": -109.5104,
+      "valid_times": ["Z", ..],                   // init + 1 h .. + 60 h (REFS has no f00)
+      "members": [14, .., 13, .., 12, .., 6, ..], // from each lead's idx line, "prob fcst 0/N"
+      "count": { "cig_mvfr": [1, null, ..], "cig_ifr": [..], "cig_lifr": [..],
+                 "vis_mvfr": [..], "vis_ifr": [..], "vis_lifr": [..] } } ] }
+```
+REFS stores the share of members, packed to 0.5 %. `count = share × members / 100` is sent
+only when it lies within 0.05 of a whole member (`refs_airports.WHOLE_MEMBER_TOLERANCE`, the
+manifest's rule), else `null`. A lead that did not arrive stays in `valid_times` with
+`members` and every count `null`.
+
+**`airport_wx_*`** — `POST /api/upload/observations` (not `forecasts`), filename
+`airport_wx_<YYYYMMDD_HHMMZ>.json`, stamped with the time of the run (manifest 2.12.0,
+`observations.products.airport_wx`). The four airports' METARs of the last 12 h and KVEL's
+TAF, from the Aviation Weather Center's keyless API:
+```jsonc
+{ "product": "airport_weather", "generated_at": "Z",
+  "airports": [                                    // every airport asked for, in order
+    { "id": "KVEL",
+      "latest": { "time": "Z", "raw": "METAR KVEL …",       // null when no report in 12 h
+                  "visibility_sm": 10.0, "visibility_at_least": true, "visibility_below": false,
+                  "sky": [{ "cover": "OVC", "base_ft_agl": 2900 }],  // null: no sky group reported
+                  "ceiling_ft_agl": 2900 },                 // "none": a reported sky with no ceiling
+      "history": [{ "time": "Z", "ceiling_ft_agl": "none", "visibility_sm": 10.0 }, ..],  // oldest first
+      "taf": { "issued": "Z", "valid_from": "Z", "valid_to": "Z", "raw": "TAF KVEL …" } } ] }  // KVEL only; null when none
+```
+A failed METAR request sends nothing (exit 1): a file with every `latest` null would read as
+four silent stations. An answer with no report for any airport (AWC's 204) is treated the same
+way; one airport without a report among others that have them is sent with `latest: null`.
+A `sky` layer carries only FEW, SCT, BKN, OVC, VV, CLR or SKC. A failed TAF request sends
+`taf: null` and logs why. AWC's `fltCat` is
+never sent. The website's `chpc_uploader.py --validate-only` cannot check this file: it holds
+`observations` to the station feed's array schema.
+
 **`forecast_hrrr_surface_layers_*`** — `POST /api/upload/forecasts`,
 filename `forecast_hrrr_surface_layers_<YYYYMMDD_HHMMZ>.json`. **Schema already
 pinned** at website `DATA_MANIFEST.json:487`; `product_type` enum is
@@ -199,10 +259,13 @@ are often one run apart and must not be required to match.
 | `road-forecast` | `brc_tools/download/get_road_forecast.py` | `run_road_forecast_push.sh` | `road-forecast` |
 | `forecast_hrrr_kvel_crosswind_*` | `scripts/export_hrrr_kvel_crosswind.py` | `run_hrrr_kvel_crosswind_push.sh` | `forecasts` |
 | `forecast_hrrr_{k74v,k4v0,ku69}_crosswind_*` | same, `--airports K74V,K4V0,KU69` | not scheduled yet (brc-data-ops backlog O23) | `forecasts` |
+| `forecast_nbm_airports_*` | `scripts/export_nbm_airports.py` | not scheduled yet (O24) | `forecasts` |
+| `forecast_refs_airports_*` | `scripts/export_refs_airports.py` (env `brc-tools-2026-11`) | not scheduled yet (O25, a Slurm job) | `forecasts` |
 | `forecast_hrrr_surface_layers_*` | `scripts/export_hrrr_surface_layers.py` | `run_hrrr_surface_push.sh` | `forecasts` |
 | `forecast_hrrr_waypoints_*` | `scripts/export_hrrr_waypoint_forecast.py` | `run_hrrr_waypoint_push.sh` | `forecasts` |
 | `forecast_hrrr_points48_*` | same, `--max-fxx 48` | `run_hrrr_points48_push.sh` | `forecasts` |
 | observations + metadata | `brc_tools/download/get_map_obs.py` | *(direct crontab entry)* | `observations`, `metadata` |
+| `airport_wx_*` | `scripts/export_airport_wx.py` | not scheduled yet (O26) | `observations` |
 
 **Waypoint file: names, routes, long runs.** What the point crons send since 2026-12-05
 (website 2.1.0 on both hosts, manifest 2.7.1):

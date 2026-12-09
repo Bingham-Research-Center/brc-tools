@@ -111,6 +111,20 @@ df = load_airdata(zp, sites=basin_site_ids(),
 - **Consumers**: `scripts/fetch_aqs_airdata.py` (CLI); walk-through in
   `docs/walkthroughs/aqs.md`.
 
+## Aviation Weather Center (METARs, TAFs) — `brc_tools.api.awc`
+
+Keyless, function-based. `fetch_metars(ids, hours=12)` and `fetch_tafs(ids)` each make one
+GET to `https://aviationweather.gov/api/data/{metar,taf}?…&format=json` with a generic
+`User-Agent` (`brc-tools-basinwx/1.0`: no name, no e-mail), `timeout=(10, 30)` and one retry
+after 5 s on a connection error, 429 or 5xx; then `AWCError`. A 204 or an empty body is `[]`.
+AWC caches a response for 60 s, so one request per endpoint per run is enough.
+
+`build_airport_wx_payload(metars, tafs, airports, now)` is pure and turns the two lists into
+the BasinWX `airport_wx` file (`docs/WEBSITE-INTEGRATION.md`). Field traps, read off the live
+API on 2026-12-08: `obsTime` (Unix seconds) is the observation time, and `reportTime` rounds
+KVEL's routine reports to the hour, so it is never used; `visib` is a number or a string
+(`"10+"`); `clouds[].base` is feet above ground. Entry point: `scripts/export_airport_wx.py`.
+
 ## MCP servers
 
 `.mcp.json` at the repo root configures two MCP servers that Claude

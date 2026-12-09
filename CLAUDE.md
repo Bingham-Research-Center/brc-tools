@@ -30,10 +30,11 @@ The pelican2013 study pins a brc-tools SHA: treat `scripts/wrf_figures.py`,
 
 ## Repo map
 ```
-brc_tools/  nwp/ (NWPSource, lookups.toml, derived, GEFS precip, WRF adapters, staging)
+brc_tools/  nwp/ (NWPSource, lookups.toml, derived, aviation, GEFS precip, NBM text bulletins,
+                 REFS counts, WRF adapters, staging)
             obs/ (ObsSource, scanner, profiles)  hydro/ (USGS, NRCS; token-free)
             download/ (push_data uploader, obs cron script, HRRR helpers)
-            api/ (FlightAware, FR24, Perplexity, Mistral, soundings, EPA AQS)
+            api/ (AWC METAR/TAF, FlightAware, FR24, Perplexity, Mistral, soundings, EPA AQS)
             visualize/ (planview, sections, time series; grid.py = brc-wrf seam)
             verify/ radar/ satellite/ terrain/ drainage/ flow/ utils/
 scripts/    export entry points (run by brc-data-ops), engines, case studies, *.slurm
@@ -53,9 +54,9 @@ tests/      pytest
 - Terrain and idealised theory: `docs/TERRAIN-D8.md`, `docs/TERRAIN-THROATS.md`, `docs/DRAINAGE-THEORY.md`, `docs/FLOW-THEORY.md` (closures are assumptions, never measurements).
 
 ## Seams — load-bearing; change only with a cross-repo PR
-- **`brc_tools.download.push_data.send_json_to_server(server_address, fpath, file_data, API_KEY)`** — `clyfar` imports it. POSTs multipart to `{server}/api/upload/{file_data}` with `x-api-key` (32–128 hex, `DATA_UPLOAD_API_KEY`) and `x-client-hostname` (ends `.chpc.utah.edu`). New code uses `send_json_to_all`. URLs: `BASINWX_API_URLS` → `~/.config/ubair-website/website_urls` → `website_url`.
-- **CLIs the crons call**: `scripts/export_hrrr_*.py`, `python -m brc_tools.download.get_road_forecast` (brc-data-ops wrappers) and `brc_tools/download/get_map_obs.py` (a direct crontab line).
-- **`brc_tools.visualize.grid`** (`plot_grid_field`, `plot_vertical_section`, `terrain_contour_levels`) and the **`scripts/stage_wrf_inputs.py`** CLI — `brc-wrf` imports the one and shells out to the other.
+- **`brc_tools.download.push_data`** — `clyfar` and brc-data-ops' Ffion callers import `send_json_to_all(server_addresses, fpath, file_data, api_key)` (first URL primary, the rest mirrors) and `load_config_urls()`; `send_json_to_server(server_address, fpath, file_data, API_KEY)` is the old one-host form, kept. Each POSTs multipart to `{server}/api/upload/{file_data}` with `x-api-key` (32–128 hex, `DATA_UPLOAD_API_KEY`) and `x-client-hostname` (ends `.chpc.utah.edu`). URLs: `BASINWX_API_URLS` → `~/.config/ubair-website/website_urls` → `website_url`.
+- **CLIs the crons call** (brc-data-ops wrappers unless noted): every `scripts/export_*.py`, `python -m brc_tools.download.get_road_forecast`, and `brc_tools/download/get_map_obs.py` (a direct crontab line). Their flags (`--upload`, `--server-url`, `--output-dir`, `--airports`, `--max-fxx`, …), file names and exit status are the seam: a wrapper treats non-zero as a failed run.
+- **`brc_tools.visualize.grid`** (`plot_grid_field`, `plot_vertical_section`, `terrain_contour_levels`), **`brc_tools.nwp.wrf_staging.verify_manifest`** and the **`scripts/stage_wrf_inputs.py`** CLI — `brc-wrf` imports the first two and shells out to the third.
 
 ## Conventions
 - **UTC internally**: `datetime.timezone.utc`, never pytz; Mountain time only at display.
@@ -63,6 +64,8 @@ tests/      pytest
 - **Runtime output stays out of the checkout**: big reproducible data → `/scratch/general/vast/$USER/`; caches → `~/.cache/brc-tools/` or a `BRC_TOOLS_*_CACHE` var; temp/locks → `tempfile.gettempdir()`; figures → group6 `brc-tools-output` (`BRC_TOOLS_OUTPUT_DIR`). No user-absolute paths in code.
 - **Heavy jobs on Slurm, never notchpeak1**: crons and your session share one 8 GiB / 8-core cgroup and `/tmp` is RAM (a login-node pytest killed a cron run). Ship a `scripts/*.slurm` (account `lawson-np`) that calls the env's python directly.
 - **NWP**: code in `brc_tools/nwp/`. Check Herbie before writing a download; record each source's choice in `docs/nwp/NWP-SOURCE-MATRIX.md` (test-enforced). Call `brc_tools.nwp._http.ensure_request_timeouts()` before direct Herbie use. Check a feed against its live `.idx`: an alias must match exactly one message (`tests/test_rrfs_aliases.py`). HRRR/RRFS winds are grid-relative until `derived.rotate_winds_to_earth`; never hard-code a projection.
+- **A missing message is not a value.** `NWPSource.fetch` leaves a message that failed as NaN. Where NaN is also an answer (HRRR's "no ceiling"), fetch one forecast hour per call and record what arrived (`nwp/aviation.py`). `latest_init(max_fxx=…)` can hand back a run it did not probe: an exporter that must not send half a run checks `is_published` first.
+- **Feeds Herbie does not serve** (NBM station text, AWC JSON) are read directly, by column or by field as the feed defines them, with the choice recorded in the source matrix or `docs/API-CLIENTS.md`. A keyless public API gets a generic User-Agent: no name, no email.
 - **Units**: NWP K, Pa, m/s; obs °C, Pa, m/s (per alias: `synoptic_units` in `lookups.toml`). Convert only for display.
 - **`brc_tools/nwp/lookups.toml`** is the source of truth for models, regions, waypoints, groups and aliases. Grep it (40 KB); never read it whole or copy it into docs.
 - **Figures** state the quantity: `pcolormesh` (never `contourf`), titles lead `WRF`/`OBSERVED`, colour limits in `visualize/style.py`, Helvetica-first. Rules: `docs/VISUAL-SUITE-SOP.md`.
@@ -76,10 +79,11 @@ tests/      pytest
 - Keys: `DATA_UPLOAD_API_KEY` for uploads; the Synoptic token is in `~/.config/SynopticPy/config.toml` on CHPC; `api/` clients use `brc_tools.api._auth.load_api_key(VAR)`.
 
 ## Agent mechanics on CHPC
-- **Worktrees**: `git worktree add ~/gits/brc-tools-wt/<name> -b <branch> --no-track origin/main` (sandbox off). The editable install points at the cron tree, so in a worktree run `PYTHONPATH=$PWD python -m pytest`. Removal can stop at "Directory not empty": `rm -rf` it, then `git worktree prune`.
+- **Worktrees**: `git worktree add ~/gits/brc-tools-wt/<name> -b <branch> --no-track origin/main` (sandbox off). Both envs' editable install points at the cron tree, so in a worktree run tests and scripts alike with `PYTHONPATH=$PWD`, or they import the cron tree's code. Removal can stop at "Directory not empty": `rm -rf` it, then `git worktree prune`.
 - **Sandbox off for**: `crontab -l`, every Slurm command, `git worktree`, pulls that touch `.claude/skills`, writes to sibling repos. `lawson-group6` is read-only from the login node: write figures from a DTN or compute node.
 - **The crontab is the truth** (notchpeak1; copy in brc-data-ops `crontab/`). It runs in Mountain time (no `CRON_TZ`). Edits need JRL's OK per change and a backup. Pull the cron tree only with JRL's OK and never at :45–:59.
-- **Rehearse an exporter without uploading** on a compute node: omit `--upload`, `--output-dir /scratch/general/vast/$USER/…`, diff against the cron's copy in `~/.cache/brc-tools/basinwx/`.
+- **Rehearse an exporter without uploading** on a compute node: omit `--upload`, `--output-dir /scratch/general/vast/$USER/…`, diff against the cron's copy in `~/.cache/brc-tools/basinwx/`, and validate against the manifest's schema for that product (a `sameAs` product borrows another's). A compute node cannot read the login node's `/tmp`: keep helper scripts on scratch too.
+- **An upload from an agent session is JRL's call, per send**: ask, and never work around a declined one. Never to `.com` from a worktree.
 - **A website field or file name is the manifest's**: read it before adding or renaming one.
 - **`gh`**: `gh issue view N` and `gh pr edit` die on a Projects-classic error; use `--json title,body,comments` or `gh api -X PATCH …/pulls/N -F body=@file`. `gh pr merge` needs `--admin` (JRL's call). Write "Close #N" in a PR body only when meant.
 - **NOAA buckets** list over HTTPS (`https://<bucket>.s3.amazonaws.com/?list-type=2&prefix=…`): read one `.idx`, byte-range one message, never a whole file.
@@ -87,7 +91,8 @@ tests/      pytest
 ## Related repos
 - `ubair-website` — BasinWX site and upload receiver; owns its deploys and Synoptic token. `basinwx.com` runs `ops`, `basinwx.dev` runs `dev`.
 - `brc-data-ops` — crontab, wrappers, Slurm jobs, ops backlog (private).
-- `clyfar` — ozone forecast, seasonal (about Nov–Mar); imports `push_data`.
+- `clyfar` — ozone forecast, seasonal (about Nov–Mar), maintenance-frozen; imports `push_data`.
+- `brc-ffion`, `brc-rhiannon` — LLM forecast text (prompts, bundles, validation); no cron or uploads of their own: brc-data-ops calls them and sends with `push_data`.
 - `brc-wrf` — WRF runs; consumes the staging manifests and `visualize.grid`.
 - `latex-jrl-mjd-mdpiair-2026` — pelican2013 study and manuscript; owns the case TOMLs and run/figure inventory. Its predecessor `wrf-nudge-ozone-air2026` is frozen: do not use.
 - `brc-knowledge` — canonical CHPC infra and validated Slurm scripts (referenced, not imported).

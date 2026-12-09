@@ -96,6 +96,27 @@ prslev  = { description = "Pressure levels 3-D (no surface fields)",       herbi
 # subh starts at f001 (no f000 file); its top-of-hour step reads "1 hour fcst", not "60 min".
 subh    = { description = "15-min 2-D subset, every hourly cycle to f018", herbie_name = "subh", subhourly = true }
 
+[models.refs]
+# REFS v1 (RRFS ensemble), operational since 2026-11-03: s3://noaa-rrfs-ops-pds/refs.YYYYMMDD/HH/ensprod/
+# refs.tHHz.<product>.fNN.conus.grib2. Read off the live bucket 2026-12-08: cycles 00/06/12/18Z,
+# f01-f60, NO f00 (Herbie 2026.10 turns fxx=0 into 1 with only a warning). Members per lead in
+# each idx line ("prob fcst 0/N"): 14 f01-f42, 13 f43-f48, 12 f49-f53, 6 f54-f60. f60 on S3
+# 3 h 07-42 min after init. Probabilities packed to 0.5 %. Grid = HRRR's CONUS 3 km Lambert.
+# Needs Herbie >= 2026.9.2 (env brc-tools-2026-11): 2026.3.0 has no refs template.
+herbie_model           = "refs"
+description            = "NOAA REFS v1 ensemble products (ensprod), CONUS 3 km"
+init_cadence_hours     = 6
+availability_lag_hours = 4
+default_product        = "prob"
+default_max_fxx        = 60
+member_required        = false
+grid                   = "lambert_conformal"
+nearest_point_method   = "kdtree_2d"
+crop_method            = "lonlat_after_aux"
+
+[models.refs.products]
+prob = { description = "Ensemble probabilities", herbie_name = "prob" }
+
 [models.gefs_reforecast]
 # GEFSv12 Reforecast (Herbie model "gefs_reforecast"): the only Herbie-retrievable
 # GEFS-family source covering historical dates (operational "gefs" only reaches 2017).
@@ -2362,6 +2383,53 @@ output_var  = "cloud_ceiling"
 [aliases.cloud_ceiling.search]
 hrrr = "HGT:cloud ceiling"
 rrfs = "HGT:cloud ceiling"
+
+# ── Aliases: REFS ensemble probabilities (product "prob") ───────────────────
+# Share of members meeting a threshold, percent, packed to 0.5 %. REFS ceilings are above
+# GROUND (unlike HRRR's HGT:cloud ceiling). The trailing colon matters: "<305" alone also
+# matches "<3050". One message per lead; pinned by tests/test_refs_aliases.py.
+
+[aliases.refs_prob_ceiling_lt_152m]
+description = "REFS: share of members with a cloud ceiling below 152.4 m (500 ft: LIFR), percent; ceiling above GROUND"
+units       = "%"
+output_var  = "refs_prob_ceiling_lt_152m"
+[aliases.refs_prob_ceiling_lt_152m.search]
+refs = ':HGT:cloud ceiling:\d+ hour fcst:prob <152\.4:'
+
+[aliases.refs_prob_ceiling_lt_305m]
+description = "REFS: share of members with a cloud ceiling below 305 m (1,000 ft: IFR), percent; ceiling above GROUND"
+units       = "%"
+output_var  = "refs_prob_ceiling_lt_305m"
+[aliases.refs_prob_ceiling_lt_305m.search]
+refs = ':HGT:cloud ceiling:\d+ hour fcst:prob <305:'
+
+[aliases.refs_prob_ceiling_lt_915m]
+description = "REFS: share of members with a cloud ceiling below 915 m (3,000 ft: MVFR), percent; ceiling above GROUND"
+units       = "%"
+output_var  = "refs_prob_ceiling_lt_915m"
+[aliases.refs_prob_ceiling_lt_915m.search]
+refs = ':HGT:cloud ceiling:\d+ hour fcst:prob <915:'
+
+[aliases.refs_prob_vis_lt_1600m]
+description = "REFS: share of members with surface visibility below 1600 m (9 m short of a statute mile: LIFR), percent"
+units       = "%"
+output_var  = "refs_prob_vis_lt_1600m"
+[aliases.refs_prob_vis_lt_1600m.search]
+refs = ':VIS:surface:\d+ hour fcst:prob <1600:'
+
+[aliases.refs_prob_vis_lt_4829m]
+description = "REFS: share of members with surface visibility below 4829 m (3 mi: IFR), percent"
+units       = "%"
+output_var  = "refs_prob_vis_lt_4829m"
+[aliases.refs_prob_vis_lt_4829m.search]
+refs = ':VIS:surface:\d+ hour fcst:prob <4829:'
+
+[aliases.refs_prob_vis_lt_8049m]
+description = "REFS: share of members with surface visibility below 8049 m (5 mi: MVFR), percent"
+units       = "%"
+output_var  = "refs_prob_vis_lt_8049m"
+[aliases.refs_prob_vis_lt_8049m.search]
+refs = ':VIS:surface:\d+ hour fcst:prob <8049:'
 
 [aliases.cape_surface]
 description = "Surface-based CAPE"

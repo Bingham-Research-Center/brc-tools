@@ -1,0 +1,180 @@
+1:0:d=2026120812:MXUPHL:5000-2000 m above ground:60 hour fcst:prob >25:prob fcst 0/6:Neighborhood Probability
+2:29276:d=2026120812:MXUPHL:5000-2000 m above ground:60 hour fcst:prob >75:prob fcst 0/6:Neighborhood Probability
+3:31930:d=2026120812:MXUPHL:5000-2000 m above ground:60 hour fcst:prob >150:prob fcst 0/6:Neighborhood Probability
+4:32159:d=2026120812:MAXUVV:100-1000 mb:60 hour fcst:prob >1:prob fcst 0/6
+5:375873:d=2026120812:MAXUVV:100-1000 mb:60 hour fcst:prob >10:prob fcst 0/6
+6:379188:d=2026120812:MAXUVV:100-1000 mb:60 hour fcst:prob >20:prob fcst 0/6
+7:379674:d=2026120812:CAPE:90-0 mb above ground:60 hour fcst:prob >500:prob fcst 0/6
+8:438108:d=2026120812:CAPE:90-0 mb above ground:60 hour fcst:prob >1000:prob fcst 0/6
+9:440759:d=2026120812:CAPE:90-0 mb above ground:60 hour fcst:prob >1500:prob fcst 0/6
+10:440988:d=2026120812:CAPE:90-0 mb above ground:60 hour fcst:prob >2000:prob fcst 0/6
+11:441217:d=2026120812:CAPE:90-0 mb above ground:60 hour fcst:prob >3000:prob fcst 0/6
+12:441446:d=2026120812:CIN:90-0 mb above ground:60 hour fcst:prob <0:prob fcst 0/6
+13:441675:d=2026120812:CIN:90-0 mb above ground:60 hour fcst:prob <-50:prob fcst 0/6
+14:577033:d=2026120812:CIN:90-0 mb above ground:60 hour fcst:prob <-100:prob fcst 0/6
+15:610320:d=2026120812:CIN:90-0 mb above ground:60 hour fcst:prob <-400:prob fcst 0/6
+16:610582:d=2026120812:HLCY:3000-0 m above ground:60 hour fcst:prob >100:prob fcst 0/6
+17:1362616:d=2026120812:HLCY:3000-0 m above ground:60 hour fcst:prob >200:prob fcst 0/6
+18:1844205:d=2026120812:HLCY:3000-0 m above ground:60 hour fcst:prob >400:prob fcst 0/6
+19:1911576:d=2026120812:LTNG:entire atmosphere:60 hour fcst:prob >0.08:prob fcst 0/6
+20:1971008:d=2026120812:TMP:2 m above ground:60 hour fcst:prob <273.15:prob fcst 0/6
+21:2212255:d=2026120812:DPT:2 m above ground:60 hour fcst:prob >283.15:prob fcst 0/6
+22:2339916:d=2026120812:DPT:2 m above ground:60 hour fcst:prob >285.93:prob fcst 0/6
+23:2485911:d=2026120812:DPT:2 m above ground:60 hour fcst:prob >288.71:prob fcst 0/6
+24:2626530:d=2026120812:DPT:2 m above ground:60 hour fcst:prob >291.48:prob fcst 0/6
+25:2682116:d=2026120812:DPT:2 m above ground:60 hour fcst:prob >294.26:prob fcst 0/6
+26:2774155:d=2026120812:PWAT:entire atmosphere (considered as a single layer):60 hour fcst:prob >25:prob fcst 0/6
+27:2852360:d=2026120812:PWAT:entire atmosphere (considered as a single layer):60 hour fcst:prob >37.5:prob fcst 0/6
+28:2968148:d=2026120812:PWAT:entire atmosphere (considered as a single layer):60 hour fcst:prob >50:prob fcst 0/6
+29:3000340:d=2026120812:VIS:surface:60 hour fcst:prob <400:prob fcst 0/6
+30:3106033:d=2026120812:VIS:surface:60 hour fcst:prob <800:prob fcst 0/6
+31:3255269:d=2026120812:VIS:surface:60 hour fcst:prob <1600:prob fcst 0/6
+32:3444502:d=2026120812:VIS:surface:60 hour fcst:prob <3200:prob fcst 0/6
+33:3703989:d=2026120812:VIS:surface:60 hour fcst:prob <4829:prob fcst 0/6
+34:4031491:d=2026120812:VIS:surface:60 hour fcst:prob <6400:prob fcst 0/6
+35:4411144:d=2026120812:VIS:surface:60 hour fcst:prob <8049:prob fcst 0/6
+36:4834938:d=2026120812:APCP:surface:59-60 hour acc fcst:prob >12.7:prob fcst 0/6:Neighborhood Probability
+37:4878382:d=2026120812:APCP:surface:59-60 hour acc fcst:prob >25.4:prob fcst 0/6:Neighborhood Probability
+38:4889261:d=2026120812:APCP:surface:59-60 hour acc fcst:prob >50.8:prob fcst 0/6:Neighborhood Probability
+39:4889514:d=2026120812:APCP:surface:59-60 hour acc fcst:prob >76.2:prob fcst 0/6:Neighborhood Probability
+40:4889767:d=2026120812:APCP:surface:57-60 hour acc fcst:prob >12.7:prob fcst 0/6:Neighborhood Probability
+41:4969382:d=2026120812:APCP:surface:57-60 hour acc fcst:prob >25.4:prob fcst 0/6:Neighborhood Probability
+42:5002726:d=2026120812:APCP:surface:57-60 hour acc fcst:prob >50.8:prob fcst 0/6:Neighborhood Probability
+43:5007484:d=2026120812:APCP:surface:57-60 hour acc fcst:prob >76.2:prob fcst 0/6:Neighborhood Probability
+44:5007737:d=2026120812:APCP:surface:57-60 hour acc fcst:prob >127:prob fcst 0/6:Neighborhood Probability
+45:5007990:d=2026120812:APCP:surface:54-60 hour acc fcst:prob >12.7:prob fcst 0/6:Neighborhood Probability
+46:5113869:d=2026120812:APCP:surface:54-60 hour acc fcst:prob >25.4:prob fcst 0/6:Neighborhood Probability
+47:5174151:d=2026120812:APCP:surface:54-60 hour acc fcst:prob >50.8:prob fcst 0/6:Neighborhood Probability
+48:5191178:d=2026120812:APCP:surface:54-60 hour acc fcst:prob >76.2:prob fcst 0/6:Neighborhood Probability
+49:5193142:d=2026120812:APCP:surface:54-60 hour acc fcst:prob >127:prob fcst 0/6:Neighborhood Probability
+50:5193395:d=2026120812:APCP:surface:48-60 hour acc fcst:prob >12.7:prob fcst 0/6:Neighborhood Probability
+51:5320497:d=2026120812:APCP:surface:48-60 hour acc fcst:prob >25.4:prob fcst 0/6:Neighborhood Probability
+52:5407906:d=2026120812:APCP:surface:48-60 hour acc fcst:prob >50.8:prob fcst 0/6:Neighborhood Probability
+53:5447508:d=2026120812:APCP:surface:48-60 hour acc fcst:prob >76.2:prob fcst 0/6:Neighborhood Probability
+54:5464929:d=2026120812:APCP:surface:48-60 hour acc fcst:prob >127:prob fcst 0/6:Neighborhood Probability
+55:5466116:d=2026120812:APCP:surface:48-60 hour acc fcst:prob >203.2:prob fcst 0/6:Neighborhood Probability
+56:5466369:d=2026120812:APCP:surface:36-60 hour acc fcst:prob >12.7:prob fcst 0/6:Neighborhood Probability
+57:5630469:d=2026120812:APCP:surface:36-60 hour acc fcst:prob >25.4:prob fcst 0/6:Neighborhood Probability
+58:5756359:d=2026120812:APCP:surface:36-60 hour acc fcst:prob >50.8:prob fcst 0/6:Neighborhood Probability
+59:5824051:d=2026120812:APCP:surface:36-60 hour acc fcst:prob >76.2:prob fcst 0/6:Neighborhood Probability
+60:5864346:d=2026120812:APCP:surface:36-60 hour acc fcst:prob >127:prob fcst 0/6:Neighborhood Probability
+61:5872975:d=2026120812:APCP:surface:36-60 hour acc fcst:prob >203.2:prob fcst 0/6:Neighborhood Probability
+62:5873228:d=2026120812:ASNOW:surface:59-60 hour acc fcst:prob >0.025:prob fcst 0/6:Neighborhood Probability
+63:5894956:d=2026120812:ASNOW:surface:59-60 hour acc fcst:prob >0.076:prob fcst 0/6:Neighborhood Probability
+64:5898424:d=2026120812:ASNOW:surface:57-60 hour acc fcst:prob >0.025:prob fcst 0/6:Neighborhood Probability
+65:5927239:d=2026120812:ASNOW:surface:57-60 hour acc fcst:prob >0.076:prob fcst 0/6:Neighborhood Probability
+66:5941667:d=2026120812:ASNOW:surface:57-60 hour acc fcst:prob >0.152:prob fcst 0/6:Neighborhood Probability
+67:5946376:d=2026120812:ASNOW:surface:54-60 hour acc fcst:prob >0.025:prob fcst 0/6:Neighborhood Probability
+68:5979802:d=2026120812:ASNOW:surface:54-60 hour acc fcst:prob >0.076:prob fcst 0/6:Neighborhood Probability
+69:5995996:d=2026120812:ASNOW:surface:54-60 hour acc fcst:prob >0.152:prob fcst 0/6:Neighborhood Probability
+70:6004746:d=2026120812:ASNOW:surface:54-60 hour acc fcst:prob >0.304:prob fcst 0/6:Neighborhood Probability
+71:6006689:d=2026120812:ASNOW:surface:48-60 hour acc fcst:prob >0.025:prob fcst 0/6:Neighborhood Probability
+72:6050048:d=2026120812:ASNOW:surface:48-60 hour acc fcst:prob >0.076:prob fcst 0/6:Neighborhood Probability
+73:6067521:d=2026120812:ASNOW:surface:48-60 hour acc fcst:prob >0.152:prob fcst 0/6:Neighborhood Probability
+74:6077760:d=2026120812:ASNOW:surface:48-60 hour acc fcst:prob >0.304:prob fcst 0/6:Neighborhood Probability
+75:6081945:d=2026120812:ASNOW:surface:48-60 hour acc fcst:prob >0.457:prob fcst 0/6:Neighborhood Probability
+76:6083647:d=2026120812:ASNOW:surface:36-60 hour acc fcst:prob >0.025:prob fcst 0/6:Neighborhood Probability
+77:6151558:d=2026120812:ASNOW:surface:36-60 hour acc fcst:prob >0.076:prob fcst 0/6:Neighborhood Probability
+78:6177841:d=2026120812:ASNOW:surface:36-60 hour acc fcst:prob >0.152:prob fcst 0/6:Neighborhood Probability
+79:6190962:d=2026120812:ASNOW:surface:36-60 hour acc fcst:prob >0.304:prob fcst 0/6:Neighborhood Probability
+80:6197458:d=2026120812:ASNOW:surface:36-60 hour acc fcst:prob >0.457:prob fcst 0/6:Neighborhood Probability
+81:6201148:d=2026120812:REFD:1000 m above ground:60 hour fcst:prob >30:prob fcst 0/6:Neighborhood Probability
+82:6290207:d=2026120812:REFD:1000 m above ground:60 hour fcst:prob >40:prob fcst 0/6:Neighborhood Probability
+83:6337906:d=2026120812:REFD:1000 m above ground:60 hour fcst:prob >50:prob fcst 0/6:Neighborhood Probability
+84:6358021:d=2026120812:MAXREF:1000 m above ground:60 hour fcst:prob >40:prob fcst 0/6:Neighborhood Probability
+85:6514957:d=2026120812:MAXREF:1000 m above ground:60 hour fcst:prob >50:prob fcst 0/6:Neighborhood Probability
+86:6583701:d=2026120812:REFC:entire atmosphere (considered as a single layer):60 hour fcst:prob >10:prob fcst 0/6:Neighborhood Probability
+87:6889747:d=2026120812:REFC:entire atmosphere (considered as a single layer):60 hour fcst:prob >20:prob fcst 0/6:Neighborhood Probability
+88:7156151:d=2026120812:REFC:entire atmosphere (considered as a single layer):60 hour fcst:prob >30:prob fcst 0/6:Neighborhood Probability
+89:7366715:d=2026120812:REFC:entire atmosphere (considered as a single layer):60 hour fcst:prob >40:prob fcst 0/6:Neighborhood Probability
+90:7505637:d=2026120812:REFC:entire atmosphere (considered as a single layer):60 hour fcst:prob >50:prob fcst 0/6:Neighborhood Probability
+91:7553734:d=2026120812:RETOP:entire atmosphere (considered as a single layer):60 hour fcst:prob >6096:prob fcst 0/6:Neighborhood Probability
+92:7624066:d=2026120812:RETOP:entire atmosphere (considered as a single layer):60 hour fcst:prob >9144:prob fcst 0/6:Neighborhood Probability
+93:7641446:d=2026120812:RETOP:entire atmosphere (considered as a single layer):60 hour fcst:prob >10668:prob fcst 0/6:Neighborhood Probability
+94:7651518:d=2026120812:RETOP:entire atmosphere (considered as a single layer):60 hour fcst:prob >12192:prob fcst 0/6:Neighborhood Probability
+95:7655993:d=2026120812:RETOP:entire atmosphere (considered as a single layer):60 hour fcst:prob >15240:prob fcst 0/6:Neighborhood Probability
+96:7656222:d=2026120812:ICI:1000 mb:60 hour fcst:prob >=1 <0:prob fcst 0/6
+97:7791614:d=2026120812:ICI:900 mb:60 hour fcst:prob >=1 <0:prob fcst 0/6
+98:8316100:d=2026120812:ICI:800 mb:60 hour fcst:prob >=1 <0:prob fcst 0/6
+99:8952028:d=2026120812:ICI:725 mb:60 hour fcst:prob >=1 <0:prob fcst 0/6
+100:9623458:d=2026120812:ICI:650 mb:60 hour fcst:prob >=1 <0:prob fcst 0/6
+101:10313140:d=2026120812:ICI:575 mb:60 hour fcst:prob >=1 <0:prob fcst 0/6
+102:11002675:d=2026120812:ICI:500 mb:60 hour fcst:prob >=1 <0:prob fcst 0/6
+103:11337834:d=2026120812:ICI:400 mb:60 hour fcst:prob >=1 <0:prob fcst 0/6
+104:11470157:d=2026120812:CAT:525 mb:60 hour fcst:prob >=1 <2:prob fcst 0/6
+105:12543768:d=2026120812:CAT:525 mb:60 hour fcst:prob >=2 <3:prob fcst 0/6
+106:13131594:d=2026120812:CAT:525 mb:60 hour fcst:prob >=3 <0:prob fcst 0/6
+107:13525223:d=2026120812:CAT:450 mb:60 hour fcst:prob >=1 <2:prob fcst 0/6
+108:14663174:d=2026120812:CAT:450 mb:60 hour fcst:prob >=2 <3:prob fcst 0/6
+109:15307565:d=2026120812:CAT:450 mb:60 hour fcst:prob >=3 <0:prob fcst 0/6
+110:15754987:d=2026120812:CAT:425 mb:60 hour fcst:prob >=1 <2:prob fcst 0/6
+111:16856000:d=2026120812:CAT:425 mb:60 hour fcst:prob >=2 <3:prob fcst 0/6
+112:17379190:d=2026120812:CAT:425 mb:60 hour fcst:prob >=3 <0:prob fcst 0/6
+113:17671712:d=2026120812:CAT:350 mb:60 hour fcst:prob >=1 <2:prob fcst 0/6
+114:18819061:d=2026120812:CAT:350 mb:60 hour fcst:prob >=2 <3:prob fcst 0/6
+115:19378746:d=2026120812:CAT:350 mb:60 hour fcst:prob >=3 <0:prob fcst 0/6
+116:19671877:d=2026120812:CAT:300 mb:60 hour fcst:prob >=1 <2:prob fcst 0/6
+117:20854827:d=2026120812:CAT:300 mb:60 hour fcst:prob >=2 <3:prob fcst 0/6
+118:21427243:d=2026120812:CAT:300 mb:60 hour fcst:prob >=3 <0:prob fcst 0/6
+119:21712375:d=2026120812:CAT:275 mb:60 hour fcst:prob >=1 <2:prob fcst 0/6
+120:22660446:d=2026120812:CAT:275 mb:60 hour fcst:prob >=2 <3:prob fcst 0/6
+121:22984365:d=2026120812:CAT:275 mb:60 hour fcst:prob >=3 <0:prob fcst 0/6
+122:23115494:d=2026120812:CAT:225 mb:60 hour fcst:prob >=1 <2:prob fcst 0/6
+123:23929407:d=2026120812:CAT:225 mb:60 hour fcst:prob >=2 <3:prob fcst 0/6
+124:24235565:d=2026120812:CAT:225 mb:60 hour fcst:prob >=3 <0:prob fcst 0/6
+125:24401812:d=2026120812:CAT:200 mb:60 hour fcst:prob >=1 <2:prob fcst 0/6
+126:25119432:d=2026120812:CAT:200 mb:60 hour fcst:prob >=2 <3:prob fcst 0/6
+127:25429311:d=2026120812:CAT:200 mb:60 hour fcst:prob >=3 <0:prob fcst 0/6
+128:25619805:d=2026120812:CAT:175 mb:60 hour fcst:prob >=1 <2:prob fcst 0/6
+129:26406594:d=2026120812:CAT:175 mb:60 hour fcst:prob >=2 <3:prob fcst 0/6
+130:26757358:d=2026120812:CAT:175 mb:60 hour fcst:prob >=3 <0:prob fcst 0/6
+131:26983943:d=2026120812:var discipline=0 center=7 local_table=1 parmcat=6 parm=202:0 m above ground:60 hour fcst:prob >0.016:prob fcst 0/6
+132:27057979:d=2026120812:var discipline=0 center=7 local_table=1 parmcat=6 parm=202:0 m above ground:60 hour fcst:prob >0.036:prob fcst 0/6
+133:27119705:d=2026120812:var discipline=0 center=7 local_table=1 parmcat=6 parm=202:0 m above ground:60 hour fcst:prob >0.103:prob fcst 0/6
+134:27161373:d=2026120812:CRAIN:surface:60 hour fcst:prob >=1 <0:prob fcst 0/6
+135:27635276:d=2026120812:CFRZR:surface:60 hour fcst:prob >=1 <0:prob fcst 0/6
+136:27635895:d=2026120812:CICEP:surface:60 hour fcst:prob >=1 <0:prob fcst 0/6
+137:27636147:d=2026120812:CSNOW:surface:60 hour fcst:prob >=1 <0:prob fcst 0/6
+138:27805046:d=2026120812:WIND:10 m above ground:60 hour fcst:prob >10.3:prob fcst 0/6:Neighborhood Probability
+139:28101352:d=2026120812:WIND:10 m above ground:60 hour fcst:prob >15.4:prob fcst 0/6:Neighborhood Probability
+140:28193727:d=2026120812:WIND:10 m above ground:60 hour fcst:prob >18.01:prob fcst 0/6:Neighborhood Probability
+141:28234536:d=2026120812:WIND:10 m above ground:60 hour fcst:prob >20.6:prob fcst 0/6:Neighborhood Probability
+142:28247608:d=2026120812:WIND:10 m above ground:60 hour fcst:prob >25.72:prob fcst 0/6:Neighborhood Probability
+143:28247837:d=2026120812:WIND:10 m above ground:60 hour fcst:prob >30.9:prob fcst 0/6:Neighborhood Probability
+144:28248066:d=2026120812:WIND:80 m above ground:60 hour fcst:prob >10.3:prob fcst 0/6
+145:28950903:d=2026120812:WIND:80 m above ground:60 hour fcst:prob >15.4:prob fcst 0/6
+146:29192840:d=2026120812:WIND:80 m above ground:60 hour fcst:prob >20.6:prob fcst 0/6
+147:29225611:d=2026120812:WIND:850 mb:60 hour fcst:prob >10.3:prob fcst 0/6
+148:29775410:d=2026120812:WIND:850 mb:60 hour fcst:prob >20.6:prob fcst 0/6
+149:30022527:d=2026120812:WIND:850 mb:60 hour fcst:prob >30.9:prob fcst 0/6
+150:30023435:d=2026120812:WIND:850 mb:60 hour fcst:prob >41.2:prob fcst 0/6
+151:30023664:d=2026120812:WIND:850 mb:60 hour fcst:prob >51.5:prob fcst 0/6
+152:30023893:d=2026120812:WIND:550 mb:60 hour fcst:prob >10.3:prob fcst 0/6
+153:30265158:d=2026120812:WIND:550 mb:60 hour fcst:prob >20.6:prob fcst 0/6
+154:30570540:d=2026120812:WIND:550 mb:60 hour fcst:prob >30.9:prob fcst 0/6
+155:30810114:d=2026120812:WIND:550 mb:60 hour fcst:prob >41.2:prob fcst 0/6
+156:30904961:d=2026120812:WIND:550 mb:60 hour fcst:prob >51.5:prob fcst 0/6
+157:30918450:d=2026120812:WIND:250 mb:60 hour fcst:prob >10.3:prob fcst 0/6
+158:30997074:d=2026120812:WIND:250 mb:60 hour fcst:prob >20.6:prob fcst 0/6
+159:31132092:d=2026120812:WIND:250 mb:60 hour fcst:prob >30.9:prob fcst 0/6
+160:31297813:d=2026120812:WIND:250 mb:60 hour fcst:prob >41.2:prob fcst 0/6
+161:31491190:d=2026120812:WIND:250 mb:60 hour fcst:prob >51.5:prob fcst 0/6
+162:31662818:d=2026120812:WIND:850-300 mb:60 hour fcst:prob <5:prob fcst 0/6
+163:31781755:d=2026120812:FLGHT:surface:60 hour fcst:prob >=1 <2:prob fcst 0/6
+164:32351104:d=2026120812:FLGHT:surface:60 hour fcst:prob >=2 <3:prob fcst 0/6
+165:32980159:d=2026120812:FLGHT:surface:60 hour fcst:prob >=3 <4:prob fcst 0/6
+166:33851221:d=2026120812:FLGHT:surface:60 hour fcst:prob >=4 <0:prob fcst 0/6
+167:34642223:d=2026120812:VWSH:0-609 m above ground:60 hour fcst:prob >10.3:prob fcst 0/6
+168:35120108:d=2026120812:VWSH:0-609 m above ground:60 hour fcst:prob >20:prob fcst 0/6
+169:35149860:d=2026120812:JFWPRB:10 m above ground:60 hour fcst:prob >=9 <20:prob fcst 0/6
+170:35155210:d=2026120812:VWSH:0-6000 m above ground:60 hour fcst:prob >10.3:prob fcst 0/6
+171:35684733:d=2026120812:VWSH:0-6000 m above ground:60 hour fcst:prob >15.4:prob fcst 0/6
+172:36172337:d=2026120812:VWSH:0-6000 m above ground:60 hour fcst:prob >20.6:prob fcst 0/6
+173:36568048:d=2026120812:VWSH:0-6000 m above ground:60 hour fcst:prob >25.7:prob fcst 0/6
+174:36957415:d=2026120812:HGT:cloud ceiling:60 hour fcst:prob <152.4:prob fcst 0/6
+175:37512031:d=2026120812:HGT:cloud ceiling:60 hour fcst:prob <305:prob fcst 0/6
+176:38178097:d=2026120812:HGT:cloud ceiling:60 hour fcst:prob <610:prob fcst 0/6
+177:38987979:d=2026120812:HGT:cloud ceiling:60 hour fcst:prob <915:prob fcst 0/6
+178:39752425:d=2026120812:HGT:cloud ceiling:60 hour fcst:prob <1372:prob fcst 0/6
+179:40477826:d=2026120812:HGT:cloud ceiling:60 hour fcst:prob <1830:prob fcst 0/6
+180:41185529:d=2026120812:HGT:cloud ceiling:60 hour fcst:prob <3050:prob fcst 0/6
