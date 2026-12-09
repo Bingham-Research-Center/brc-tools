@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from brc_tools.nwp.aviation import AIRPORT_VARIABLES
+from brc_tools.nwp.aviation import AIRPORT_VARIABLES, CEILING_VARIABLES
 from brc_tools.nwp.source import NWPSource, load_lookups
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -33,6 +33,7 @@ INSTANT = (
     "temp_2m", "dewpoint_2m", "wind_u_10m", "wind_v_10m", "wind_gust_10m",
     "wind_u_80m", "wind_v_80m", "pressure_surface", "visibility", "refl_comp",
     "refl_1km", "echo_top", "categorical_rain", "categorical_snow",
+    "cloud_ceiling", "terrain_height",
 )
 
 
@@ -63,6 +64,7 @@ def test_the_bare_hrrr_wind_search_would_match_the_averages_too():
 
 def test_aviation_reads_only_pinned_instant_aliases():
     assert set(AIRPORT_VARIABLES) <= set(INSTANT)
+    assert set(CEILING_VARIABLES) <= set(INSTANT)
 
 
 def test_both_subh_products_are_flagged_subhourly():

@@ -2016,16 +2016,53 @@ downstream = ""
 
 # ── Airports (aviation exports) ────────────────────────────────────────────
 
+# Airports on the BasinWX aviation page (FAA NASR, cycle 2026-11-26). Key = weather-station id:
+# the METAR/NBM id, the website's id and the file-name part. lat/lon = the point forecasts are
+# read at (the AWOS sensor where NASR gives one). runway_headings_deg are TRUE (they drive the
+# cross/headwind math against earth-relative winds); runway_designators are the PUBLISHED names,
+# index-aligned. Never derive one from the other: floor(true/10) gives 74V "08/26", U69 "18/36".
 [airports.KVEL]
 name = "Vernal Regional Airport"
+faa_id = "VEL"
 lat = 40.4408
 lon = -109.5104
-elevation_m = 1609
-# FAA redesignated 16/34 -> 17/35 (~2022). Magnetic 169/349, var 10E
-# (AirNav/SkyVector, checked 2026-08-13). True headings drive the
-# cross/headwind math against HRRR's true-north winds; the Rwy labels
-# floor(heading/10) to 17/35.
-runway_headings_deg = [179, 359]  # true, not magnetic
+elevation_m = 1607.6   # 5274.2 ft
+# Redesignated 16/34 -> 17/35 on 7 Dec 2017 (NASR). Magnetic 169/349, variation 10E.
+# Thresholds: 17 40.44568138,-109.51163505; 35 40.42647438,-109.51121025.
+runway_headings_deg = [179, 359]   # true, not magnetic
+runway_designators  = ["17", "35"]
+
+[airports.K74V]
+name = "Roosevelt Municipal Airport"
+faa_id = "74V"
+lat = 40.27992         # AWOS-3P sensor
+lon = -110.04989
+elevation_m = 1577.7   # 5176.1 ft
+# Thresholds: 07 40.27735269,-110.06293997; 25 40.27947411,-110.03981425.
+runway_headings_deg = [83, 263]
+runway_designators  = ["07", "25"]
+
+[airports.K4V0]
+name = "Rangely Airport"
+faa_id = "4V0"
+lat = 40.09558         # AWOS-3PT sensor
+lon = -108.76194
+elevation_m = 1608.7   # 5278 ft
+# Thresholds: 07 40.09206455,-108.77421997; 25 40.09589727,-108.75186783.
+runway_headings_deg = [77, 257]
+runway_designators  = ["07", "25"]
+
+[airports.KU69]
+name = "Duchesne Municipal Airport"
+faa_id = "U69"
+lat = 40.19802         # AWOS-3 sensor
+lon = -110.38732
+elevation_m = 1777.3   # 5830.9 ft
+# Paved 17/35, true 180/000, written 360 (the website keys north _360, never _000):
+#   17 40.20115711,-110.38434547; 35 40.18524019,-110.38436116.
+# Dirt 08/26, true 090/270: 08 40.19446588,-110.38490966; 26 40.19444255,-110.37384816.
+runway_headings_deg = [180, 360, 90, 270]
+runway_designators  = ["17", "35", "08", "26"]
 
 # ── Aliases: surface / near-surface ─────────────────────────────────────────
 
@@ -2317,6 +2354,14 @@ synoptic_name = "visibility"
 hrrr = "VIS:surface"
 gefs = "VIS:surface"
 rrfs = "VIS:surface"
+
+[aliases.cloud_ceiling]
+description = "Cloud ceiling height above SEA LEVEL (subtract terrain_height for AGL). Points with no ceiling are left out of the GRIB message (a bitmap) and decode as NaN."
+units       = "m"
+output_var  = "cloud_ceiling"
+[aliases.cloud_ceiling.search]
+hrrr = "HGT:cloud ceiling"
+rrfs = "HGT:cloud ceiling"
 
 [aliases.cape_surface]
 description = "Surface-based CAPE"

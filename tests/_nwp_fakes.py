@@ -82,6 +82,14 @@ SFC_MESSAGES = {
     "PRMSL:mean sea level": ("prmsl", 101_200.0),
     "APCP:surface": ("tp", 0.0),
 }
+#: What the aviation page reads besides wind: ceiling (m above sea level), the model
+#: surface and visibility. Not in SFC_MESSAGES: a test adds them to the product it serves.
+#: The ceiling sits 400 m above the terrain at every point and hour (1312 ft).
+AVIATION_MESSAGES = {
+    "HGT:cloud ceiling": ("gh", 2000.0),
+    "HGT:surface": ("orog", 1600.0),
+    "VIS:surface": ("vis", 20000.0),
+}
 PRS_LEVELS = (1000, 925, 850, 700, 500, 250)
 PRS_MESSAGES = {
     f"{var}:{lv} mb": (short, base - 0.05 * (1000 - lv))

@@ -88,10 +88,14 @@ step. Re-sending a run that a whole cycle missed is an ops decision
       "visibility": 12.5 } ] } ] }   // km (website ×1000 → metres)
 ```
 
-**`forecast_hrrr_kvel_crosswind_*`** — `POST /api/upload/forecasts`,
-filename `forecast_hrrr_kvel_crosswind_<YYYYMMDD_HHMMZ>.json`.
-Verified against the consumer (`public/js/aviation.js:33-84`) and live producer
-output on 2026-08-13.
+**`forecast_hrrr_{kvel,k74v,k4v0,ku69}_crosswind_*`** — `POST /api/upload/forecasts`,
+filename `forecast_hrrr_<id>_crosswind_<YYYYMMDD_HHMMZ>.json`, one file per airport
+(manifest 2.12.0: `hrrr_kvel_crosswind`, `hrrr_k74v_crosswind`, `hrrr_k4v0_crosswind`,
+`hrrr_ku69_crosswind`, one schema). `--airports KVEL,K74V,K4V0,KU69` writes all four from
+one fetch. The airports, their true runway headings and published designators are
+`[airports.*]` in `lookups.toml`; Duchesne (KU69) has four runway ends, so eight runway
+series. The KVEL shape was verified against the consumer and live producer output on
+2026-08-13.
 ```jsonc
 { "product": "aviation_crosswind",   // literal; else the <h2> falls back to "hrrr"
   "model": "hrrr_subh",              // shown in the header when product matches
@@ -102,8 +106,16 @@ output on 2026-08-13.
     "wind_speed_kt": [..], "wind_dir_deg": [..],
     // key = "crosswind_kt_" + String(heading).padStart(3, '0')
     "headwind_kt_179": [..], "crosswind_kt_179": [..],
-    "headwind_kt_359": [..], "crosswind_kt_359": [..] } }
+    "headwind_kt_359": [..], "crosswind_kt_359": [..],
+    "ceiling_ft_agl": [1300, "none", null, ..],  // optional (2.12.0): feet above ground, nearest 100
+    "visibility_sm": [10.0, ..] } }              // optional (2.12.0): statute miles, to 0.1
 ```
+`ceiling_ft_agl` is HRRR's `HGT:cloud ceiling` (above sea level) less `HGT:surface` at the
+airport's grid point. `"none"` is not `null`: HRRR leaves a point with no ceiling out of the
+GRIB message, so it decodes as NaN, exactly as a message that never arrived does. The
+producer sends `"none"` only for an hour whose ceiling and terrain messages both came, and
+`null` otherwise. An older site ignores both series. The run reaches 18 h (73 steps at
+15 min); hours are fetched one at a time, cropped to `uinta_basin`.
 > ⚠️ Earlier revisions of this page (inherited from the 2026-04-27 handoff)
 > specified `crosswind_kt_rwy16` and `metadata.runway_headings_deg_true`. Both are
 > **wrong** and render an empty table. The keys are zero-padded *headings* and
@@ -186,6 +198,7 @@ are often one run apart and must not be required to match.
 | `forecast_gefs_precip_*` | `scripts/export_gefs_basin_precip.py` | `run_gefs_precip_submit.sh` submits `slurm/gefs_basin_precip.slurm` | `forecasts` |
 | `road-forecast` | `brc_tools/download/get_road_forecast.py` | `run_road_forecast_push.sh` | `road-forecast` |
 | `forecast_hrrr_kvel_crosswind_*` | `scripts/export_hrrr_kvel_crosswind.py` | `run_hrrr_kvel_crosswind_push.sh` | `forecasts` |
+| `forecast_hrrr_{k74v,k4v0,ku69}_crosswind_*` | same, `--airports K74V,K4V0,KU69` | not scheduled yet (brc-data-ops backlog O23) | `forecasts` |
 | `forecast_hrrr_surface_layers_*` | `scripts/export_hrrr_surface_layers.py` | `run_hrrr_surface_push.sh` | `forecasts` |
 | `forecast_hrrr_waypoints_*` | `scripts/export_hrrr_waypoint_forecast.py` | `run_hrrr_waypoint_push.sh` | `forecasts` |
 | `forecast_hrrr_points48_*` | same, `--max-fxx 48` | `run_hrrr_points48_push.sh` | `forecasts` |
@@ -235,7 +248,7 @@ outright once `init_time` is over 3 h old, and HRRR availability already eats
 ```bash
 conda activate brc-tools-2026 && cd ~/gits/brc-tools
 python -m brc_tools.download.get_road_forecast --dry-run
-python scripts/export_hrrr_kvel_crosswind.py --dry-run --airport KVEL --product subh --max-fxx 6
+python scripts/export_hrrr_kvel_crosswind.py --dry-run --airport KVEL --product subh --max-fxx 6   # on a compute node at 18 h
 python scripts/export_hrrr_surface_layers.py --run-count 1   # no --dry-run flag; omitting --upload is equivalent
 
 # then validate against the pinned schema using the website's own validator
