@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import time
 
 import numpy as np
 import pytest
 import xarray as xr
-import json
-
 from _nwp_fakes import (
     AVIATION_MESSAGES,
     SFC_MESSAGES,

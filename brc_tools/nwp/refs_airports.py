@@ -16,7 +16,7 @@ import datetime as dt
 import logging
 import math
 import re
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
 
 import numpy as np
 import xarray as xr
