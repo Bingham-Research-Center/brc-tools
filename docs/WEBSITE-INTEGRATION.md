@@ -43,6 +43,10 @@ dev-only until `.com` reports manifest 2.2.0 or later.
 ## Fan-out — `BASINWX_API_URLS`
 
 Comma-separated list; first = primary (must succeed), rest = best-effort mirrors.
+A mirror that does not take a file after its retries is not fatal, but it is not silent:
+`send_json_to_all` and `FanoutSession.finish` each print a line starting
+`ALERT_MIRROR_INCOMPLETE hosts=…` on stderr (`push_data.MIRROR_ALERT`), which the brc-data-ops
+wrappers grep their run log for and cron then mails.
 ```bash
 export BASINWX_API_URLS="https://www.basinwx.com,https://www.basinwx.dev"
 ```
