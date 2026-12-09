@@ -281,6 +281,9 @@ def build_nbm_airports_payload(
         if len(entry) == 1:
             LOG.warning("NBM: %s is in neither bulletin; left out", airport)
             continue
+        for part, kind in (("hourly", "NBH"), ("three_hourly", "NBS")):
+            if part not in entry:
+                LOG.warning("NBM: %s has no usable %s block; sent without %s", airport, kind, part)
         entries.append(entry)
     if not entries:
         raise ValueError("NBM: none of the airports is in either bulletin")
