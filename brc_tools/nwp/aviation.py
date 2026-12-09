@@ -28,10 +28,13 @@ from brc_tools.nwp.source import NWPSource, load_lookups
 LOG = logging.getLogger(__name__)
 
 DEFAULT_PRODUCT = "subh"
-DEFAULT_MAX_FXX = 6
+#: HRRR ``subh`` f18 reaches S3 with f06 (84-117 min after init), so 18 h costs no freshness.
+DEFAULT_MAX_FXX = 18
 AIRPORT_VARIABLES = ("wind_u_10m", "wind_v_10m", "wind_gust_10m")
 #: The airports of the BasinWX aviation page: the manifest's id enum, in its order.
 BASINWX_AIRPORTS = ("KVEL", "K74V", "K4V0", "KU69")
+#: The crop every hour is cut to before the next is fetched: all four airports lie inside.
+AIRPORT_REGION = "uinta_basin"
 
 
 def fetch_airport_winds(
@@ -39,20 +42,57 @@ def fetch_airport_winds(
     init_time: dt.datetime,
     forecast_hours: Iterable[int],
     product: str = DEFAULT_PRODUCT,
+    variables: Iterable[str] = AIRPORT_VARIABLES,
+    region: str = AIRPORT_REGION,
 ) -> xr.Dataset:
-    """Fetch HRRR 10 m U/V plus surface gust across a list of forecast hours.
+    """Fetch HRRR airport fields one forecast hour at a time, cropped to ``region``.
 
     ``subh`` comes back on its native axis (f00 analysis, then 4 x 15 min per hour);
     ``sfc`` one step per hour. Winds are rotated to earth-relative by the grid the
     GRIB declares (runway math and "deg_true" need east/north).
+
+    One ``NWPSource.fetch`` per hour, on purpose: Herbie reads each message at full
+    CONUS size and ``fetch`` holds every one until the last arrives, then crops. Hour by
+    hour the peak is one hour's messages, whatever ``forecast_hours`` is.
+
+    An hour where nothing arrived is logged and absent from ``time``. A variable that
+    did not arrive at an hour is NaN there, so every hour has every variable.
+    ``RuntimeError`` when no hour arrived at all.
     """
-    ds = NWPSource("hrrr").fetch(
-        init_time=init_time,
-        forecast_hours=list(forecast_hours),
-        variables=list(AIRPORT_VARIABLES),
-        product=product,
-    )
-    return rotate_winds_to_earth(ds, "wind_u_10m", "wind_v_10m").sortby("time")
+    source = NWPSource("hrrr")
+    forecast_hours = [int(f) for f in forecast_hours]
+    wanted = _output_names(variables)
+    hours: list[xr.Dataset] = []
+    for fxx in forecast_hours:
+        try:
+            ds = source.fetch(
+                init_time=init_time,
+                forecast_hours=[fxx],
+                variables=list(variables),
+                product=product,
+                region=region,
+            )
+        except RuntimeError:
+            LOG.warning("f%02d: nothing arrived", fxx)
+            continue
+        present = next(iter(ds.data_vars))
+        for name in wanted:
+            if name not in ds:
+                LOG.warning("f%02d: %s did not arrive", fxx, name)
+                ds[name] = xr.full_like(ds[present], np.nan, dtype=float)
+                ds[name].attrs = {}
+        hours.append(rotate_winds_to_earth(ds, "wind_u_10m", "wind_v_10m"))
+    if not hours:
+        raise RuntimeError(
+            f"No HRRR {product} hour arrived for init={init_time} hours={forecast_hours}"
+        )
+    return xr.concat(hours, dim="time", join="exact").sortby("time")
+
+
+def _output_names(variables: Iterable[str]) -> list[str]:
+    """The dataset names ``NWPSource`` gives these aliases (``output_var``)."""
+    aliases = load_lookups()["aliases"]
+    return [aliases[name]["output_var"] for name in variables]
 
 
 def build_airport_crosswind_payload(

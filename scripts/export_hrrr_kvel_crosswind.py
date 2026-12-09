@@ -42,7 +42,10 @@ def parse_args() -> argparse.Namespace:
         "--max-fxx",
         type=int,
         default=DEFAULT_MAX_FXX,
-        help=f"Maximum forecast hour (default: {DEFAULT_MAX_FXX})",
+        help=(
+            f"Maximum forecast hour (default: {DEFAULT_MAX_FXX}; subh gives 15-min steps, "
+            "so 18 is 73 times). Hours are fetched one at a time"
+        ),
     )
     parser.add_argument(
         "--init-time",

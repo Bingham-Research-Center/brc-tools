@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import datetime as dt
+import time
 
 import numpy as np
 import pytest
 import xarray as xr
+from _nwp_fakes import fail_when, lambert_grid, make_fake_herbie
 
-from brc_tools.nwp import aviation
-from brc_tools.nwp.aviation import BASINWX_AIRPORTS, build_airport_crosswind_payload
+from brc_tools.nwp import aviation, source
+from brc_tools.nwp.aviation import (
+    BASINWX_AIRPORTS,
+    build_airport_crosswind_payload,
+    fetch_airport_winds,
+)
 from brc_tools.nwp.derived import KT_PER_MS, crosswind_kt, headwind_kt
+from brc_tools.nwp.source import NWPSource
 
 
 class TestCrosswindMath:
@@ -200,3 +207,67 @@ class TestAviationPayload:
 def test_the_page_airports_are_all_in_lookups():
     assert BASINWX_AIRPORTS == ("KVEL", "K74V", "K4V0", "KU69")
     assert set(BASINWX_AIRPORTS) <= set(aviation.load_lookups()["airports"])
+
+
+class TestFetchAirportWinds:
+    """One ``NWPSource.fetch`` per forecast hour, against the fake Herbie (no network)."""
+
+    INIT = dt.datetime(2026, 11, 21, 5)
+
+    @pytest.fixture(autouse=True)
+    def _isolated(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("BRC_TOOLS_LOCK_DIR", str(tmp_path))
+        monkeypatch.delenv("BRC_TOOLS_HERBIE_CACHE", raising=False)
+        monkeypatch.setattr(time, "sleep", lambda secs: None)
+
+    @staticmethod
+    def _install(monkeypatch, **kw):
+        fake = make_fake_herbie(lambert_grid(), **kw)
+        monkeypatch.setattr(source, "Herbie", fake)
+        calls: list[dict] = []
+        real_fetch = NWPSource.fetch
+
+        def spy(self, **kwargs):
+            calls.append(kwargs)
+            return real_fetch(self, **kwargs)
+
+        monkeypatch.setattr(NWPSource, "fetch", spy)
+        return fake, calls
+
+    def _minutes(self, ds):
+        lead = ds.time.values - np.datetime64(self.INIT)
+        return [int(m) for m in lead / np.timedelta64(1, "m")]
+
+    def test_one_fetch_per_hour_and_a_dead_hour_is_skipped(self, monkeypatch):
+        fake, calls = self._install(monkeypatch)
+        fake.fail = [fail_when(fxx=2, exc=ValueError)]  # every message of f02
+
+        ds = fetch_airport_winds(init_time=self.INIT, forecast_hours=range(0, 4))
+
+        assert [c["forecast_hours"] for c in calls] == [[0], [1], [2], [3]]
+        assert {c["region"] for c in calls} == {"uinta_basin"}
+        assert {c["product"] for c in calls} == {"subh"}
+        # f02 holds minutes 75..120: none of them is there, the rest are, in order.
+        assert self._minutes(ds) == [0, 15, 30, 45, 60, 135, 150, 165, 180]
+        assert set(ds.data_vars) == {"wind_u_10m", "wind_v_10m", "wind_gust_10m"}
+        assert ds["wind_u_10m"].attrs["wind_frame"] == "earth"
+        # cropped to the Basin (an index rectangle of the 60 x 80 grid) hour by hour
+        assert ds.sizes["y"] < 60 and ds.sizes["x"] < 80
+
+    def test_a_variable_missing_at_one_hour_is_nan_there(self, monkeypatch):
+        fake, _ = self._install(monkeypatch)
+        fake.fail = [fail_when(fxx=1, contains="GUST")]
+
+        ds = fetch_airport_winds(init_time=self.INIT, forecast_hours=[0, 1, 2])
+
+        assert self._minutes(ds) == [0, 15, 30, 45, 60, 75, 90, 105, 120]
+        gust = ds["wind_gust_10m"].isel(y=5, x=5).values
+        assert np.isnan(gust[1:5]).all()
+        assert np.isfinite(gust[[0, 5, 6, 7, 8]]).all()
+        assert np.isfinite(ds["wind_u_10m"].isel(y=5, x=5).values).all()
+
+    def test_no_hour_at_all_raises(self, monkeypatch):
+        fake, _ = self._install(monkeypatch)
+        fake.fail = [fail_when(exc=ValueError)]
+        with pytest.raises(RuntimeError, match="No HRRR subh hour arrived"):
+            fetch_airport_winds(init_time=self.INIT, forecast_hours=[0, 1])
