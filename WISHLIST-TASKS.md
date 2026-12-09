@@ -34,6 +34,14 @@ restate it from memory. "F*n*" below is an item of the website's findings note o
 ubair-website `docs/AVIATION-FEEDS-FINDINGS-dec08.md` (what the real feeds were checked to
 contain; read it with `git show origin/dev:docs/AVIATION-FEEDS-FINDINGS-dec08.md`).
 
+**State, 9 Dec 2026.** A1–A5 are built in PR #107 and A6–A11 in PR #108 (stacked on it), each
+tested and rehearsed without uploading; the sizes are in the PR bodies. **No file has been
+sent to either host**, so every "done when" step that reads a file back from `.dev` is still
+open for A2–A5, A7, A9 and A11: the first sends are JRL's call. Both hosts report manifest
+2.12.0 (G1 and G2 pass; `.com` too), and brc-data-ops has the wrappers on
+`ops/aviation-wrappers`. Open question for JRL: when AWC answers with no reports at all, A11
+sends four `latest: null` and exits 0; a failed request sends nothing.
+
 **Gates.**
 - **G1, the manifest:** `git -C ~/gits/ubair-website fetch -q && git -C ~/gits/ubair-website show origin/dev:DATA_MANIFEST.json | python -c 'import json,sys; print(json.load(sys.stdin)["version"])'` prints 2.12.0 or later. Before that: build, test, `--dry-run` only.
 - **G2, a new family reaches `.dev`:** only once `curl -s https://www.basinwx.dev/api/health | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifestVersion"])'` prints 2.12.0 or later (8 Dec 20:44Z: 2.11.3). `.com` is brc-data-ops' call (its O27). **Exception:** KVEL's file is not a new family: its new series and 18 h may go to both hosts at once (manifest notes: an older site ignores them).

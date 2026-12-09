@@ -12,8 +12,11 @@ A row name fills the first five characters and every column the next three, so v
 run together (``-88-88``, ``9-99-99``): a row is cut by column, never split on
 whitespace. Checked on the whole 2026-12-08 18Z files (9,589 station blocks each): NBH
 has 25 hourly columns under a ``UTC`` hour row alone (no date, no forecast hour); NBS has
-``DT``, ``UTC`` and ``FHR`` rows, FHR 06-72 every 3 h. Missing is ``-99``. Blocks are not
-sorted, a station id can be numeric, and the file opens with a line ``1``.
+``DT``, ``UTC`` and ``FHR`` rows every 3 h, valid at 00, 03, ... UTC, so the forecast hours
+follow the run hour (18Z: FHR 06-72; 23Z: FHR 04-70) and the leads past NBH's 25 h number
+15 or 16. Missing is ``-99``: on the 2026-12-08 23Z run NBS gave no visibility chance past
+FHR 34. Blocks are not sorted, a station id can be numeric, and the file opens with a
+line ``1``.
 
 Herbie's ``nbm`` model serves NBM's GRIB2 only, so the bulletins are read directly over
 HTTPS (``docs/nwp/NWP-SOURCE-MATRIX.md``). They are on S3 45-73 min after each hourly run.
