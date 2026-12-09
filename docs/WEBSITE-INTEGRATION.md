@@ -171,6 +171,26 @@ only when it lies within 0.05 of a whole member (`refs_airports.WHOLE_MEMBER_TOL
 manifest's rule), else `null`. A lead that did not arrive stays in `valid_times` with
 `members` and every count `null`.
 
+**`airport_wx_*`** — `POST /api/upload/observations` (not `forecasts`), filename
+`airport_wx_<YYYYMMDD_HHMMZ>.json`, stamped with the time of the run (manifest 2.12.0,
+`observations.products.airport_wx`). The four airports' METARs of the last 12 h and KVEL's
+TAF, from the Aviation Weather Center's keyless API:
+```jsonc
+{ "product": "airport_weather", "generated_at": "Z",
+  "airports": [                                    // every airport asked for, in order
+    { "id": "KVEL",
+      "latest": { "time": "Z", "raw": "METAR KVEL …",       // null when no report in 12 h
+                  "visibility_sm": 10.0, "visibility_at_least": true, "visibility_below": false,
+                  "sky": [{ "cover": "OVC", "base_ft_agl": 2900 }],  // null: no sky group reported
+                  "ceiling_ft_agl": 2900 },                 // "none": a reported sky with no ceiling
+      "history": [{ "time": "Z", "ceiling_ft_agl": "none", "visibility_sm": 10.0 }, ..],  // oldest first
+      "taf": { "issued": "Z", "valid_from": "Z", "valid_to": "Z", "raw": "TAF KVEL …" } } ] }  // KVEL only; null when none
+```
+A failed METAR request sends nothing (exit 1): a file with every `latest` null would read as
+four silent stations. A failed TAF request sends `taf: null` and logs why. AWC's `fltCat` is
+never sent. The website's `chpc_uploader.py --validate-only` cannot check this file: it holds
+`observations` to the station feed's array schema.
+
 **`forecast_hrrr_surface_layers_*`** — `POST /api/upload/forecasts`,
 filename `forecast_hrrr_surface_layers_<YYYYMMDD_HHMMZ>.json`. **Schema already
 pinned** at website `DATA_MANIFEST.json:487`; `product_type` enum is
@@ -242,6 +262,7 @@ are often one run apart and must not be required to match.
 | `forecast_hrrr_waypoints_*` | `scripts/export_hrrr_waypoint_forecast.py` | `run_hrrr_waypoint_push.sh` | `forecasts` |
 | `forecast_hrrr_points48_*` | same, `--max-fxx 48` | `run_hrrr_points48_push.sh` | `forecasts` |
 | observations + metadata | `brc_tools/download/get_map_obs.py` | *(direct crontab entry)* | `observations`, `metadata` |
+| `airport_wx_*` | `scripts/export_airport_wx.py` | not scheduled yet (O26) | `observations` |
 
 **Waypoint file: names, routes, long runs.** What the point crons send since 2026-12-05
 (website 2.1.0 on both hosts, manifest 2.7.1):
