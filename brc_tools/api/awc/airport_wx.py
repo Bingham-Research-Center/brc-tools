@@ -16,7 +16,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import re
-from typing import Iterable
+from collections.abc import Iterable
 
 LOG = logging.getLogger(__name__)
 
@@ -30,6 +30,7 @@ _NUMBER = re.compile(r"^(?:(\d+)\s+)?(\d+)/(\d+)$|^(\d+(?:\.\d+)?)$")
 _LAYER = re.compile(r"\b(FEW|SCT|BKN|OVC)(\d{3}|///)")
 _VERTICAL = re.compile(r"\bVV(\d{3}|///)(?!\d)")
 _CLEAR = re.compile(r"\b(CLR|SKC)\b")
+_BELOW_IN_RAW = re.compile(r"\sM\d+(?:/\d+)?SM\b")
 
 
 def build_airport_wx_payload(
@@ -78,6 +79,10 @@ def _reports_of(metars: list[dict], airport: str) -> list[dict]:
 
 def _latest(report: dict) -> dict:
     visibility, at_least, below = parse_visibility(report.get("visib"))
+    # How AWC's JSON writes "M1/4SM" was not seen (no fog on 2026-12-08): if it sends the
+    # bare number, the report itself still says "less than".
+    if visibility is not None and not at_least and _BELOW_IN_RAW.search(_body(report.get("rawOb") or "")):
+        below = True
     sky = parse_sky(report)
     return {
         "time": _unix_isoz(report["obsTime"]),
@@ -164,7 +169,7 @@ def parse_sky(report: dict) -> list[dict] | None:
 
 def _raw_sky_groups(raw: str) -> list[dict]:
     """Sky groups written in the body of a raw METAR (remarks are not the sky condition)."""
-    body = raw.split(" RMK", 1)[0]
+    body = _body(raw)
     found = []
     for match in _LAYER.finditer(body):
         found.append((match.start(), match.group(1), match.group(2)))
@@ -174,6 +179,11 @@ def _raw_sky_groups(raw: str) -> list[dict]:
         found.append((match.start(), match.group(1), "///"))
     return [{"cover": cover, "base_ft_agl": None if hundreds == "///" else int(hundreds) * 100}
             for _, cover, hundreds in sorted(found)]
+
+
+def _body(raw: str) -> str:
+    """A raw METAR up to its remarks."""
+    return raw.split(" RMK", 1)[0]
 
 
 def ceiling_of(sky: list[dict] | None) -> int | str | None:

@@ -135,6 +135,17 @@ def test_vertical_visibility_comes_from_the_raw_text():
     assert latest["ceiling_ft_agl"] == 200 and latest["visibility_sm"] == 0.25
 
 
+def test_less_than_a_quarter_mile_is_flagged_however_the_json_writes_it():
+    raw = "METAR KVEL 082035Z AUTO 00000KT M1/4SM FG VV001 M03/M03 A3035 RMK AO2"
+    for visib in ("M1/4", 0.25):  # the string form, or the bare number
+        latest = build_airport_wx_payload([_report(raw, visib=visib)], [], ["KVEL"], NOW)["airports"][0]["latest"]
+        assert (latest["visibility_sm"], latest["visibility_below"], latest["visibility_at_least"]) == (0.25, True, False)
+        assert latest["ceiling_ft_agl"] == 100
+    # an ordinary quarter mile is not "less than"
+    plain = _report("METAR KVEL 082035Z AUTO 00000KT 1/4SM FG VV002 M03/M03 A3035", visib=0.25)
+    assert build_airport_wx_payload([plain], [], ["KVEL"], NOW)["airports"][0]["latest"]["visibility_below"] is False
+
+
 def test_a_vertical_visibility_without_a_height_is_not_known():
     sky = parse_sky(_report("METAR KVEL 082035Z AUTO 00000KT 1/4SM FG VV/// M03/M03 A3035"))
     assert sky == [{"cover": "VV", "base_ft_agl": None}]
