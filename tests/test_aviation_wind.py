@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 import xarray as xr
 
-from brc_tools.nwp.aviation import build_airport_crosswind_payload
+from brc_tools.nwp import aviation
+from brc_tools.nwp.aviation import BASINWX_AIRPORTS, build_airport_crosswind_payload
 from brc_tools.nwp.derived import KT_PER_MS, crosswind_kt, headwind_kt
 
 
@@ -149,3 +150,53 @@ class TestAviationPayload:
         assert hw_179 > 0
         assert hw_359 < 0
         assert hw_359 == pytest.approx(-hw_179, rel=1e-6)
+
+    # ── runway names (the dataset's nearest point serves any airport) ───────
+
+    def test_labels_use_the_published_designators(self, kvel_dataset):
+        init = dt.datetime(2026, 4, 24, 12, 0)
+        payload = build_airport_crosswind_payload(kvel_dataset, airport="K74V", init_time=init)
+        assert payload["airport"] == "K74V"
+        assert payload["runway_headings_deg"] == [83, 263]
+        # floor(83 / 10) would say "Rwy 08"
+        assert payload["variables"]["crosswind_kt_083"]["label"] == "Crosswind (Rwy 07)"
+        assert payload["variables"]["headwind_kt_263"]["label"] == "Headwind (Rwy 25)"
+
+    def test_duchesne_has_four_runway_ends(self, kvel_dataset):
+        init = dt.datetime(2026, 4, 24, 12, 0)
+        payload = build_airport_crosswind_payload(kvel_dataset, airport="KU69", init_time=init)
+        assert payload["runway_headings_deg"] == [180, 360, 90, 270]
+        runway_keys = [k for k in payload["series"] if k.startswith(("crosswind_kt_", "headwind_kt_"))]
+        assert sorted(runway_keys) == sorted(
+            f"{kind}_kt_{h}" for kind in ("crosswind", "headwind") for h in ("180", "360", "090", "270")
+        )
+        labels = [payload["variables"][f"crosswind_kt_{h}"]["label"] for h in ("180", "360", "090", "270")]
+        assert labels == [f"Crosswind (Rwy {d})" for d in ("17", "35", "08", "26")]
+        # 360 and 180 are one runway: the same numbers with the sign turned.
+        s = payload["series"]
+        assert s["headwind_kt_360"][0] == pytest.approx(-s["headwind_kt_180"][0])
+
+    def test_kvel_labels_are_unchanged(self, kvel_dataset):
+        init = dt.datetime(2026, 4, 24, 12, 0)
+        payload = build_airport_crosswind_payload(kvel_dataset, airport="KVEL", init_time=init)
+        assert payload["elevation_m"] == 1607.6
+        assert payload["variables"]["crosswind_kt_179"]["label"] == "Crosswind (Rwy 17)"
+        assert payload["variables"]["headwind_kt_359"]["label"] == "Headwind (Rwy 35)"
+
+    @pytest.mark.parametrize("designators", [["17", "35", "08"], None])
+    def test_designators_must_align_with_the_headings(self, kvel_dataset, monkeypatch, designators):
+        cfg = dict(aviation.load_lookups()["airports"]["KU69"])
+        if designators is None:
+            del cfg["runway_designators"]
+        else:
+            cfg["runway_designators"] = designators
+        monkeypatch.setattr(aviation, "_airport_config", lambda airport: cfg)
+        with pytest.raises(ValueError, match="KU69"):
+            build_airport_crosswind_payload(
+                kvel_dataset, airport="KU69", init_time=dt.datetime(2026, 4, 24, 12, 0)
+            )
+
+
+def test_the_page_airports_are_all_in_lookups():
+    assert BASINWX_AIRPORTS == ("KVEL", "K74V", "K4V0", "KU69")
+    assert set(BASINWX_AIRPORTS) <= set(aviation.load_lookups()["airports"])

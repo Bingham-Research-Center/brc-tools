@@ -30,6 +30,8 @@ LOG = logging.getLogger(__name__)
 DEFAULT_PRODUCT = "subh"
 DEFAULT_MAX_FXX = 6
 AIRPORT_VARIABLES = ("wind_u_10m", "wind_v_10m", "wind_gust_10m")
+#: The airports of the BasinWX aviation page: the manifest's id enum, in its order.
+BASINWX_AIRPORTS = ("KVEL", "K74V", "K4V0", "KU69")
 
 
 def fetch_airport_winds(
@@ -65,6 +67,7 @@ def build_airport_crosswind_payload(
     lat = float(airport_cfg["lat"])
     lon = float(airport_cfg["lon"])
     runway_headings = [int(h) for h in airport_cfg["runway_headings_deg"]]
+    designators = _runway_designators(airport, airport_cfg, runway_headings)
 
     pt = nearest_point_value(ds, lat, lon, method="kdtree_2d")
 
@@ -89,16 +92,16 @@ def build_airport_crosswind_payload(
         ),
     }
 
-    for heading in runway_headings:
+    for heading, designator in zip(runway_headings, designators):
         cw_key = f"crosswind_kt_{heading:03d}"
         hw_key = f"headwind_kt_{heading:03d}"
         variables[cw_key] = {
-            "label": f"Crosswind (Rwy {heading // 10:02d})",
+            "label": f"Crosswind (Rwy {designator})",
             "units": "kt",
             "precision": 1,
         }
         variables[hw_key] = {
-            "label": f"Headwind (Rwy {heading // 10:02d})",
+            "label": f"Headwind (Rwy {designator})",
             "units": "kt",
             "precision": 1,
         }
@@ -131,6 +134,23 @@ def _airport_config(airport: str) -> dict[str, object]:
     if airport not in airports:
         raise ValueError(f"Unknown airport {airport!r} in lookups.toml")
     return airports[airport]
+
+
+def _runway_designators(
+    airport: str, airport_cfg: dict[str, object], runway_headings: list[int]
+) -> list[str]:
+    """The published runway names, one per heading. Never derived from the heading:
+    83 deg true is Roosevelt's Rwy 07 and 180 deg true Duchesne's Rwy 17."""
+    designators = airport_cfg.get("runway_designators")
+    if designators is None:
+        raise ValueError(f"{airport}: lookups.toml gives no runway_designators")
+    designators = [str(d) for d in designators]
+    if len(designators) != len(runway_headings):
+        raise ValueError(
+            f"{airport}: {len(designators)} runway_designators for "
+            f"{len(runway_headings)} runway_headings_deg; they must be index-aligned"
+        )
+    return designators
 
 
 def _first_var(pt: xr.Dataset, names: tuple[str, ...]) -> xr.DataArray:
