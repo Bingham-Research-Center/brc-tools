@@ -193,6 +193,22 @@ probe was run for this entry.
 radiances and RGB composites, mesoscale-sector selection, many products or long time series
 at once -- by adding goes2go to the env rather than growing `goes.py`.
 
+## Out of Herbie's scope: NBM station text bulletins
+
+Not a `[models.*]` entry: these are text, not GRIB. Herbie 2026.10.0's `nbm` and `nbmqmd`
+templates build only `blend.YYYYMMDD/HH/core/…grib2` and `…/qmd/…grib2` (read in the
+installed package, 2026-12-08). The aviation page's flight-category chances come from the
+station bulletins beside them, `blend.YYYYMMDD/HH/text/blend_nbhtx.tHHz` (NBH, hourly) and
+`blend_nbstx.tHHz` (NBS, 3-hourly), about 30 MB each, on `noaa-nbm-grib2-pds` 45–73 min
+after each hourly run.
+
+`brc_tools/nwp/nbm_text.py` therefore reads them directly over HTTPS with `requests` --
+**no new dependency** -- streaming each file through a fixed-width parser that keeps only the
+wanted stations' blocks and stops once all are seen. NBS forecast hours follow the run hour
+(18Z: 06–72; 23Z: 04–70), so the parser reads the `FHR` row and never assumes them. Format
+and traps: the module docstring; pinned by `tests/test_nbm_text.py` on the real 2026-12-08
+18Z blocks.
+
 ## Enforcement
 
 Adding any `[models.*]` to `lookups.toml` **must** add a row here (with its Herbie-vs-direct decision) —

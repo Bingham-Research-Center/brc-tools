@@ -134,6 +134,25 @@ partial data, not a failure.
 > `359` → `Rwy35`) alongside a **MAJOR `DATA_MANIFEST.json` bump**. Both sides have
 > since shipped and the kvel cron is installed (`55 * * * *`).
 
+**`forecast_nbm_airports_*`** — `POST /api/upload/forecasts`, filename
+`forecast_nbm_airports_<YYYYMMDD_HHMMZ>.json`, stamped with the NBM run (manifest 2.12.0,
+`nbm_airports`). NBM's calibrated chances of a low ceiling and of low visibility at the four
+airports, from its station text bulletins:
+```jsonc
+{ "model": "nbm", "product": "airport_flight_chances", "init_time": "Z", "generated_at": "Z",
+  "airports": [                       // KVEL, K74V, K4V0, KU69; one missing from both bulletins is left out
+    { "id": "KVEL",
+      "hourly":       { "valid_times": ["Z", ..],   // NBH: init + 1 h .. + 25 h
+                        "chance_pct": { "cig_mvfr": [58, ..], "cig_ifr": [..], "cig_lifr": [..],
+                                        "vis_mvfr": [..], "vis_ifr": [..], "vis_lifr": [..] } },
+      "three_hourly": { "valid_times": ["Z", ..],   // NBS leads after the last hourly one
+                        "chance_pct": { "cig_ifr": [..], "vis_ifr": [null, ..] } } } ] }
+```
+Whole percents; `null` where the bulletin prints `-99` or a blank. No `nbm_version`: neither
+the path nor the header gives one. The three-hourly part has 15 or 16 steps depending on the
+run hour, and NBS prints `-99` for the visibility chance at its later leads on some runs
+(2026-12-08 23Z: every lead past +34 h).
+
 **`forecast_hrrr_surface_layers_*`** — `POST /api/upload/forecasts`,
 filename `forecast_hrrr_surface_layers_<YYYYMMDD_HHMMZ>.json`. **Schema already
 pinned** at website `DATA_MANIFEST.json:487`; `product_type` enum is
@@ -199,6 +218,7 @@ are often one run apart and must not be required to match.
 | `road-forecast` | `brc_tools/download/get_road_forecast.py` | `run_road_forecast_push.sh` | `road-forecast` |
 | `forecast_hrrr_kvel_crosswind_*` | `scripts/export_hrrr_kvel_crosswind.py` | `run_hrrr_kvel_crosswind_push.sh` | `forecasts` |
 | `forecast_hrrr_{k74v,k4v0,ku69}_crosswind_*` | same, `--airports K74V,K4V0,KU69` | not scheduled yet (brc-data-ops backlog O23) | `forecasts` |
+| `forecast_nbm_airports_*` | `scripts/export_nbm_airports.py` | not scheduled yet (O24) | `forecasts` |
 | `forecast_hrrr_surface_layers_*` | `scripts/export_hrrr_surface_layers.py` | `run_hrrr_surface_push.sh` | `forecasts` |
 | `forecast_hrrr_waypoints_*` | `scripts/export_hrrr_waypoint_forecast.py` | `run_hrrr_waypoint_push.sh` | `forecasts` |
 | `forecast_hrrr_points48_*` | same, `--max-fxx 48` | `run_hrrr_points48_push.sh` | `forecasts` |
