@@ -105,9 +105,31 @@ class TestSendJsonToAll:
                 ["https://primary", "https://mirror"], str(fpath), "observations", VALID_KEY
             )
         assert results == {"https://primary": True, "https://mirror": False}
-        captured = capsys.readouterr().out
-        assert "mirror uploads failed" in captured
-        assert "https://mirror" in captured
+        # The line the cron wrappers grep for, on stderr, one per file.
+        (alert,) = [line for line in capsys.readouterr().err.splitlines()
+                    if push_data.MIRROR_ALERT in line]
+        assert "hosts=https://mirror file=x.json primary=https://primary ok" in alert
+
+    def test_no_alert_when_every_host_took_the_file(self, tmp_path, capsys):
+        fpath = tmp_path / "x.json"
+        fpath.write_text("{}")
+        with mock.patch.object(push_data, "_post_json_to_url", return_value=True):
+            push_data.send_json_to_all(["https://a", "https://b"], str(fpath), "observations", VALID_KEY)
+        captured = capsys.readouterr()
+        assert push_data.MIRROR_ALERT not in captured.out + captured.err
+
+    def test_every_failed_mirror_is_named_and_a_failed_primary_still_raises(self, tmp_path, capsys):
+        fpath = tmp_path / "x.json"
+        fpath.write_text("{}")
+        with mock.patch.object(push_data, "_post_json_to_url", side_effect=[False, False, False]):
+            with pytest.raises(RuntimeError, match="Primary upload"):
+                push_data.send_json_to_all(["https://p", "https://m1", "https://m2"],
+                                           str(fpath), "forecasts", VALID_KEY)
+        assert (f"{push_data.MIRROR_ALERT} hosts=https://m1,https://m2 file=x.json "
+                "primary=https://p failed") in capsys.readouterr().err
+
+    def test_the_alert_word_is_the_one_the_wrappers_grep_for(self):
+        assert push_data.MIRROR_ALERT == "ALERT_MIRROR_INCOMPLETE" == push_data.FanoutSession.ALERT
 
     def test_primary_failure_raises(self, tmp_path):
         fpath = tmp_path / "x.json"

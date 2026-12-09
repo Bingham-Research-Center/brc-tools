@@ -222,9 +222,19 @@ def send_json_to_server(server_address, fpath, file_data, API_KEY):
     _post_json_to_url(server_address, fpath, file_data, API_KEY, role="PRIMARY")
 
 
+#: The word a cron wrapper greps its run log for (brc-data-ops ``docs/JOB-CONTRACT.md``).
+#: A line that starts with it says a mirror missed a file the primary may have received.
+MIRROR_ALERT = "ALERT_MIRROR_INCOMPLETE"
+
+
 def send_json_to_all(server_addresses, fpath, file_data, api_key):
     """Fan-out upload. First URL is primary (failure raises), rest are mirrors
-    (failure logged, non-fatal). Returns a {url: ok} mapping.
+    (failure non-fatal). Returns a {url: ok} mapping.
+
+    A mirror that did not take the file, after its retries, gets one
+    ``ALERT_MIRROR_INCOMPLETE`` line on stderr, so the wrapper's grep finds it and cron
+    mails. Until 2026-12 this printed "WARNING mirror uploads failed" instead, which no
+    wrapper looked for: only ``FanoutSession`` raised the alert.
     """
     if not server_addresses:
         raise ValueError("server_addresses is empty")
@@ -237,7 +247,9 @@ def send_json_to_all(server_addresses, fpath, file_data, api_key):
     primary = server_addresses[0]
     mirror_failures = [u for u in server_addresses[1:] if not results[u]]
     if mirror_failures:
-        _say(f"WARNING mirror uploads failed: {', '.join(mirror_failures)}")
+        _say(f"{MIRROR_ALERT} hosts={','.join(mirror_failures)} "
+             f"file={os.path.basename(str(fpath))} "
+             f"primary={primary} {'ok' if results[primary] else 'failed'}", err=True)
     if not results[primary]:
         raise RuntimeError(f"Primary upload to {primary} failed for {fpath}")
     return results
@@ -265,7 +277,7 @@ class FanoutSession:
     cron wrapper can surface it and MAILTO fires.
     """
 
-    ALERT = "ALERT_MIRROR_INCOMPLETE"
+    ALERT = MIRROR_ALERT
 
     def __init__(self, server_addresses, api_key):
         if not server_addresses:
