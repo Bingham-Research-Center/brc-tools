@@ -39,6 +39,8 @@ CEILING_VARIABLES = ("cloud_ceiling", "terrain_height", "visibility")
 #: both arrive? HRRR leaves a point with no ceiling out of the message, so it decodes as
 #: NaN, and so does a message that never came. Only the flag tells the two apart.
 CEILING_ARRIVED = "ceiling_arrived"
+#: The 10 m wind components. Without both at some hour there is no crosswind to send.
+WIND_COMPONENTS = ("wind_u_10m", "wind_v_10m")
 FT_PER_M = 3.28084
 M_PER_STATUTE_MILE = 1609.344
 #: The airports of the BasinWX aviation page: the manifest's id enum, in its order.
@@ -66,8 +68,11 @@ def fetch_airport_winds(
     hour the peak is one hour's messages, whatever ``forecast_hours`` is.
 
     An hour where nothing arrived is logged and absent from ``time``. A variable that
-    did not arrive at an hour is NaN there, so every hour has every variable.
-    ``RuntimeError`` when no hour arrived at all.
+    did not arrive at an hour is NaN there. ``RuntimeError`` when no hour arrived at
+    all, or when a 10 m wind component arrived at no hour: a file of null winds is
+    never built. A ceiling (with its terrain) or a visibility that arrived at no hour is
+    left out of the result, so the payload leaves its series out and sends no array of
+    nulls.
 
     When ``cloud_ceiling`` is asked for, the result carries ``ceiling_arrived`` on
     ``time``: true where the hour's ceiling and terrain messages both came. A NaN ceiling
@@ -78,6 +83,8 @@ def fetch_airport_winds(
     variables = list(variables)
     wanted = _output_names(variables)
     hours: list[xr.Dataset] = []
+    seen: set[str] = set()  # what arrived at one hour or more
+    ceiling_seen = False
     for fxx in forecast_hours:
         try:
             ds = source.fetch(
@@ -87,15 +94,19 @@ def fetch_airport_winds(
                 product=product,
                 region=region,
             )
-        except RuntimeError:
-            LOG.warning("f%02d: nothing arrived", fxx)
+        except (RuntimeError, ValueError) as exc:
+            # RuntimeError: no message came. ValueError: the hour's messages would not
+            # merge. Either way one hour is lost, never the run.
+            LOG.warning("f%02d: nothing arrived (%s)", fxx, exc)
             continue
         present = next(iter(ds.data_vars))
+        seen.update(name for name in wanted if name in ds)
         if "cloud_ceiling" in wanted:
             # Before the NaN fill below: afterwards a ceiling that never came looks
             # the same as a sky with no ceiling.
             arrived = "cloud_ceiling" in ds and "terrain_height" in ds
             flag = np.full(ds.sizes["time"], arrived, dtype=bool)
+            ceiling_seen = ceiling_seen or arrived
         for name in wanted:
             if name not in ds:
                 LOG.warning("f%02d: %s did not arrive", fxx, name)
@@ -108,7 +119,21 @@ def fetch_airport_winds(
         raise RuntimeError(
             f"No HRRR {product} hour arrived for init={init_time} hours={forecast_hours}"
         )
-    return xr.concat(hours, dim="time", join="exact").sortby("time")
+    lost_winds = [name for name in WIND_COMPONENTS if name in wanted and name not in seen]
+    if lost_winds:
+        raise RuntimeError(
+            f"HRRR {product} {', '.join(lost_winds)} arrived at no hour for "
+            f"init={init_time} hours={forecast_hours}"
+        )
+    out = xr.concat(hours, dim="time", join="exact").sortby("time")
+    # Never an all-null series: what came at no hour is left out, and says so.
+    if "cloud_ceiling" in wanted and not ceiling_seen:
+        LOG.warning("cloud ceiling or terrain arrived at no hour: no ceiling series")
+        out = out.drop_vars(["cloud_ceiling", CEILING_ARRIVED])
+    if "visibility" in wanted and "visibility" not in seen:
+        LOG.warning("visibility arrived at no hour: no visibility series")
+        out = out.drop_vars("visibility")
+    return out
 
 
 def _output_names(variables: Iterable[str]) -> list[str]:

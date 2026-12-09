@@ -350,6 +350,37 @@ class TestFetchAirportWinds:
         with pytest.raises(RuntimeError, match="No HRRR subh hour arrived"):
             fetch_airport_winds(init_time=self.INIT, forecast_hours=[0, 1])
 
+    @pytest.mark.parametrize("lost", ["UGRD", "VGRD"])
+    def test_a_wind_component_that_never_arrives_raises(self, monkeypatch, lost):
+        # Gust still arrives at every hour, so each hour "arrived": the run must still
+        # fail, or the file would go out with every wind series null and exit 0.
+        fake, _ = self._install(monkeypatch)
+        fake.fail = [fail_when(contains=lost)]
+        with pytest.raises(RuntimeError, match="arrived at no hour"):
+            fetch_airport_winds(init_time=self.INIT, forecast_hours=[0, 1, 2],
+                                variables=aviation.AIRPORT_VARIABLES)
+
+    def test_winds_missing_at_some_hours_only_do_not_raise(self, monkeypatch):
+        fake, _ = self._install(monkeypatch)
+        fake.fail = [fail_when(fxx=1, contains="UGRD")]
+        ds = fetch_airport_winds(init_time=self.INIT, forecast_hours=[0, 1, 2],
+                                 variables=aviation.AIRPORT_VARIABLES)
+        assert np.isfinite(ds["wind_v_10m"].isel(y=5, x=5).values[[0, 5, 8]]).all()
+
+    def test_an_hour_whose_messages_will_not_merge_is_skipped(self, monkeypatch):
+        fake, _ = self._install(monkeypatch)
+        real_fetch = NWPSource.fetch
+
+        def flaky(self, **kwargs):
+            if kwargs["forecast_hours"] == [1]:
+                raise ValueError("cannot align objects with join='exact'")
+            return real_fetch(self, **kwargs)
+
+        monkeypatch.setattr(NWPSource, "fetch", flaky)
+        ds = fetch_airport_winds(init_time=self.INIT, forecast_hours=[0, 1, 2],
+                                 variables=aviation.AIRPORT_VARIABLES)
+        assert self._minutes(ds) == [0, 75, 90, 105, 120]
+
     # ── ceiling, terrain and visibility ride the same hourly fetch ─────────
 
     SUBH_WITH_CEILING = {**SFC_MESSAGES, **AVIATION_MESSAGES}
@@ -375,6 +406,23 @@ class TestFetchAirportWinds:
         assert payload["series"]["ceiling_ft_agl"] == [1300] + [None] * 4 + [1300] * 4
         assert all(isinstance(v, float) for v in payload["series"]["visibility_sm"])
         assert payload["forecast_minutes"] == [0, 15, 30, 45, 60, 75, 90, 105, 120]
+        json.dumps(payload, allow_nan=False)
+
+    @pytest.mark.parametrize("lost, gone, kept", [
+        ("cloud ceiling", "ceiling_ft_agl", "visibility_sm"),
+        ("HGT:surface", "ceiling_ft_agl", "visibility_sm"),
+        ("VIS", "visibility_sm", "ceiling_ft_agl"),
+    ])
+    def test_a_series_that_never_arrives_is_left_out_not_sent_as_nulls(self, monkeypatch, lost, gone, kept):
+        fake, _ = self._install(monkeypatch, products={"subh": self.SUBH_WITH_CEILING})
+        fake.fail = [fail_when(contains=lost)]
+
+        ds = fetch_airport_winds(init_time=self.INIT, forecast_hours=[0, 1, 2])
+        payload = build_airport_crosswind_payload(ds, airport="KVEL", init_time=self.INIT)
+
+        assert gone not in payload["series"] and gone not in payload["variables"]
+        assert any(v is not None for v in payload["series"][kept])
+        assert all(v is not None for v in payload["series"]["wind_speed_kt"])
         json.dumps(payload, allow_nan=False)
 
     def test_winds_alone_can_still_be_fetched(self, monkeypatch):

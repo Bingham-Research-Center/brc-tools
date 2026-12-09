@@ -110,6 +110,30 @@ def test_unknown_airport_is_refused_before_any_fetch(exporter, fetches, tmp_path
     assert list(tmp_path.iterdir()) == []
 
 
+def test_winds_that_never_arrive_send_nothing_and_exit_1(exporter, tmp_path, monkeypatch):
+    # End to end through the real fetch: gust still arrives, the 10 m wind never does.
+    import time
+
+    from brc_tools.nwp import source
+    from _nwp_fakes import fail_when, lambert_grid, make_fake_herbie
+
+    monkeypatch.setenv("BRC_TOOLS_LOCK_DIR", str(tmp_path / "locks"))
+    monkeypatch.delenv("BRC_TOOLS_HERBIE_CACHE", raising=False)
+    monkeypatch.setattr(time, "sleep", lambda secs: None)
+    fake = make_fake_herbie(lambert_grid())
+    fake.fail = [fail_when(contains="UGRD")]
+    monkeypatch.setattr(source, "Herbie", fake)
+    sent: list = []
+    monkeypatch.setattr(push_data, "send_json_to_all", lambda *a, **k: sent.append(a))
+
+    out = tmp_path / "out"
+    rc = exporter.main(["--airport", "KVEL", "--max-fxx", "2", "--upload",
+                        "--init-time", INIT_ARG, "--output-dir", str(out)])
+    assert rc == 1
+    assert list(out.iterdir()) == []
+    assert sent == []
+
+
 def test_one_airport_failing_to_build_does_not_stop_the_rest(exporter, fetches, tmp_path, monkeypatch):
     real = exporter.build_airport_crosswind_payload
 
