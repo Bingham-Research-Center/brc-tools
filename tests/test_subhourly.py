@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 from _nwp_fakes import (
     AVERAGE_DECOY,
+    AVIATION_MESSAGES,
     SFC_MESSAGES,
     field_value,
     lambert_grid,
@@ -40,8 +41,8 @@ def _isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(time, "sleep", lambda s: None)
 
 
-def _install(monkeypatch, style="hrrr"):
-    fake = make_fake_herbie(lambert_grid(), subh_style=style)
+def _install(monkeypatch, style="hrrr", **kw):
+    fake = make_fake_herbie(lambert_grid(), subh_style=style, **kw)
     monkeypatch.setattr(source, "Herbie", fake)
     return fake
 
@@ -124,7 +125,7 @@ def test_steps_to_time_handles_a_lone_message_and_a_step_stack(monkeypatch):
 
 
 def test_airport_winds_come_back_on_15_minutes_and_earth_relative(monkeypatch):
-    _install(monkeypatch)
+    _install(monkeypatch, products={"subh": {**SFC_MESSAGES, **AVIATION_MESSAGES}})
     ds = fetch_airport_winds(init_time=INIT, forecast_hours=[0, 1, 2])
     assert _minutes(ds) == HRRR_F00_F02
     assert ds["wind_u_10m"].attrs["wind_frame"] == ds["wind_v_10m"].attrs["wind_frame"] == "earth"
@@ -137,3 +138,4 @@ def test_airport_winds_come_back_on_15_minutes_and_earth_relative(monkeypatch):
         assert len(values) == len(HRRR_F00_F02), name
         assert all(v is not None for v in values), name
     assert max(payload["series"]["wind_speed_kt"]) < AVERAGE_DECOY / 2  # the instant wind
+    assert payload["series"]["ceiling_ft_agl"] == [1300] * len(HRRR_F00_F02)

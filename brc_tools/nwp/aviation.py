@@ -1,14 +1,16 @@
-"""Airport-relative HRRR wind payloads for the BasinWX aviation page.
+"""Airport-relative HRRR payloads for the BasinWX aviation page: runway winds, ceiling
+and visibility.
 
-Fetches HRRR 10 m wind and gust through ``NWPSource``, which keeps the native 15-min
-time axis of the ``subh`` product (GH #82) and pins the instantaneous 10 m wind there
-(``subh`` also ships 5-min averages of it).
+Fetches HRRR 10 m wind, gust, cloud ceiling, terrain height and visibility through
+``NWPSource``, which keeps the native 15-min time axis of the ``subh`` product (GH #82)
+and pins the instantaneous 10 m wind there (``subh`` also ships 5-min averages of it).
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import logging
+import math
 from typing import Iterable
 
 import numpy as np
@@ -31,6 +33,14 @@ DEFAULT_PRODUCT = "subh"
 #: HRRR ``subh`` f18 reaches S3 with f06 (84-117 min after init), so 18 h costs no freshness.
 DEFAULT_MAX_FXX = 18
 AIRPORT_VARIABLES = ("wind_u_10m", "wind_v_10m", "wind_gust_10m")
+#: Ceiling (m above SEA LEVEL), the model surface it is measured down to, and visibility.
+CEILING_VARIABLES = ("cloud_ceiling", "terrain_height", "visibility")
+#: Per-step flag ``fetch_airport_winds`` adds: did the hour's ceiling and terrain messages
+#: both arrive? HRRR leaves a point with no ceiling out of the message, so it decodes as
+#: NaN, and so does a message that never came. Only the flag tells the two apart.
+CEILING_ARRIVED = "ceiling_arrived"
+FT_PER_M = 3.28084
+M_PER_STATUTE_MILE = 1609.344
 #: The airports of the BasinWX aviation page: the manifest's id enum, in its order.
 BASINWX_AIRPORTS = ("KVEL", "K74V", "K4V0", "KU69")
 #: The crop every hour is cut to before the next is fetched: all four airports lie inside.
@@ -42,7 +52,7 @@ def fetch_airport_winds(
     init_time: dt.datetime,
     forecast_hours: Iterable[int],
     product: str = DEFAULT_PRODUCT,
-    variables: Iterable[str] = AIRPORT_VARIABLES,
+    variables: Iterable[str] = AIRPORT_VARIABLES + CEILING_VARIABLES,
     region: str = AIRPORT_REGION,
 ) -> xr.Dataset:
     """Fetch HRRR airport fields one forecast hour at a time, cropped to ``region``.
@@ -58,9 +68,14 @@ def fetch_airport_winds(
     An hour where nothing arrived is logged and absent from ``time``. A variable that
     did not arrive at an hour is NaN there, so every hour has every variable.
     ``RuntimeError`` when no hour arrived at all.
+
+    When ``cloud_ceiling`` is asked for, the result carries ``ceiling_arrived`` on
+    ``time``: true where the hour's ceiling and terrain messages both came. A NaN ceiling
+    means "no ceiling" only there (see ``CEILING_ARRIVED``).
     """
     source = NWPSource("hrrr")
     forecast_hours = [int(f) for f in forecast_hours]
+    variables = list(variables)
     wanted = _output_names(variables)
     hours: list[xr.Dataset] = []
     for fxx in forecast_hours:
@@ -68,7 +83,7 @@ def fetch_airport_winds(
             ds = source.fetch(
                 init_time=init_time,
                 forecast_hours=[fxx],
-                variables=list(variables),
+                variables=variables,
                 product=product,
                 region=region,
             )
@@ -76,11 +91,18 @@ def fetch_airport_winds(
             LOG.warning("f%02d: nothing arrived", fxx)
             continue
         present = next(iter(ds.data_vars))
+        if "cloud_ceiling" in wanted:
+            # Before the NaN fill below: afterwards a ceiling that never came looks
+            # the same as a sky with no ceiling.
+            arrived = "cloud_ceiling" in ds and "terrain_height" in ds
+            flag = np.full(ds.sizes["time"], arrived, dtype=bool)
         for name in wanted:
             if name not in ds:
                 LOG.warning("f%02d: %s did not arrive", fxx, name)
                 ds[name] = xr.full_like(ds[present], np.nan, dtype=float)
                 ds[name].attrs = {}
+        if "cloud_ceiling" in wanted:
+            ds[CEILING_ARRIVED] = ("time", flag)
         hours.append(rotate_winds_to_earth(ds, "wind_u_10m", "wind_v_10m"))
     if not hours:
         raise RuntimeError(
@@ -123,7 +145,7 @@ def build_airport_crosswind_payload(
         "wind_dir_deg": {"label": "Wind Direction", "units": "deg_true", "precision": 0},
         "gust_kt": {"label": "Gust", "units": "kt", "precision": 1},
     }
-    series: dict[str, list[float | None]] = {
+    series: dict[str, list] = {
         "wind_speed_kt": _round_series(speed_kt, 1),
         "wind_dir_deg": _round_series(dir_deg, 0),
         "gust_kt": _round_series(
@@ -147,6 +169,17 @@ def build_airport_crosswind_payload(
         }
         series[cw_key] = _round_series(crosswind_kt(u, v, heading), 1)
         series[hw_key] = _round_series(headwind_kt(u, v, heading), 1)
+
+    # Ceiling and visibility: only when the dataset has them (never all-null arrays).
+    # The page derives the flight category; none is sent.
+    if "cloud_ceiling" in pt.data_vars:
+        variables["ceiling_ft_agl"] = {"label": "Ceiling", "units": "ft_agl", "precision": -2}
+        series["ceiling_ft_agl"] = _ceiling_series(pt)
+    if "visibility" in pt.data_vars:
+        variables["visibility_sm"] = {"label": "Visibility", "units": "sm", "precision": 1}
+        series["visibility_sm"] = _round_series(
+            np.asarray(pt["visibility"].values, dtype=float) / M_PER_STATUTE_MILE, 1
+        )
 
     valid_times, forecast_minutes = _time_axes(pt, init_time)
 
@@ -206,6 +239,35 @@ def _get_gust_ms(pt: xr.Dataset) -> np.ndarray | None:
         if name in pt.data_vars:
             return np.asarray(pt[name].values)
     return None
+
+
+def _ceiling_series(pt: xr.Dataset) -> list[int | str | None]:
+    """Ceiling in feet above ground per step, to the nearest 100 ft (half up).
+
+    ``"none"``: the message arrived and the model has no ceiling at the point (HRRR
+    leaves it out of the message, which decodes as NaN). ``None``: not known, because
+    the hour's ceiling or terrain message did not arrive (``ceiling_arrived`` false or
+    absent) or the terrain is not a number.
+    """
+    ceiling = np.atleast_1d(np.asarray(pt["cloud_ceiling"].values, dtype=float))
+    if "terrain_height" in pt.data_vars:
+        terrain = np.atleast_1d(np.asarray(pt["terrain_height"].values, dtype=float))
+    else:
+        terrain = np.full(ceiling.shape, np.nan)
+    if CEILING_ARRIVED in pt.data_vars:
+        arrived = np.atleast_1d(np.asarray(pt[CEILING_ARRIVED].values, dtype=bool))
+    else:
+        arrived = np.isfinite(ceiling)  # no flag: a NaN cannot be read as "no ceiling"
+    out: list[int | str | None] = []
+    for c, t, ok in zip(ceiling, terrain, arrived):
+        if not ok or not np.isfinite(t):
+            out.append(None)
+        elif not np.isfinite(c):
+            out.append("none")
+        else:
+            feet = max(c - t, 0.0) * FT_PER_M
+            out.append(int(math.floor(feet / 100.0 + 0.5)) * 100)
+    return out
 
 
 def _nan_like(arr: np.ndarray) -> np.ndarray:

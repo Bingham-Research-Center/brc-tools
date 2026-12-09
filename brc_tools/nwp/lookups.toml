@@ -2355,6 +2355,14 @@ hrrr = "VIS:surface"
 gefs = "VIS:surface"
 rrfs = "VIS:surface"
 
+[aliases.cloud_ceiling]
+description = "Cloud ceiling height above SEA LEVEL (subtract terrain_height for AGL). Points with no ceiling are left out of the GRIB message (a bitmap) and decode as NaN."
+units       = "m"
+output_var  = "cloud_ceiling"
+[aliases.cloud_ceiling.search]
+hrrr = "HGT:cloud ceiling"
+rrfs = "HGT:cloud ceiling"
+
 [aliases.cape_surface]
 description = "Surface-based CAPE"
 units       = "J kg-1"
