@@ -153,6 +153,24 @@ the path nor the header gives one. The three-hourly part has 15 or 16 steps depe
 run hour, and NBS prints `-99` for the visibility chance at its later leads on some runs
 (2026-12-08 23Z: every lead past +34 h).
 
+**`forecast_refs_airports_*`** — `POST /api/upload/forecasts`, filename
+`forecast_refs_airports_<YYYYMMDD_HHMMZ>.json`, stamped with the REFS run (manifest 2.12.0,
+`refs_airports`). How many members of REFS have a low ceiling or low visibility at each
+airport and lead. A count of members, never a chance:
+```jsonc
+{ "model": "refs", "product": "airport_flight_members", "init_time": "Z", "generated_at": "Z",
+  "airports": [                                   // KVEL, K74V, K4V0, KU69
+    { "id": "KVEL", "lat": 40.4408, "lon": -109.5104,
+      "valid_times": ["Z", ..],                   // init + 1 h .. + 60 h (REFS has no f00)
+      "members": [14, .., 13, .., 12, .., 6, ..], // from each lead's idx line, "prob fcst 0/N"
+      "count": { "cig_mvfr": [1, null, ..], "cig_ifr": [..], "cig_lifr": [..],
+                 "vis_mvfr": [..], "vis_ifr": [..], "vis_lifr": [..] } } ] }
+```
+REFS stores the share of members, packed to 0.5 %. `count = share × members / 100` is sent
+only when it lies within 0.05 of a whole member (`refs_airports.WHOLE_MEMBER_TOLERANCE`, the
+manifest's rule), else `null`. A lead that did not arrive stays in `valid_times` with
+`members` and every count `null`.
+
 **`forecast_hrrr_surface_layers_*`** — `POST /api/upload/forecasts`,
 filename `forecast_hrrr_surface_layers_<YYYYMMDD_HHMMZ>.json`. **Schema already
 pinned** at website `DATA_MANIFEST.json:487`; `product_type` enum is
@@ -219,6 +237,7 @@ are often one run apart and must not be required to match.
 | `forecast_hrrr_kvel_crosswind_*` | `scripts/export_hrrr_kvel_crosswind.py` | `run_hrrr_kvel_crosswind_push.sh` | `forecasts` |
 | `forecast_hrrr_{k74v,k4v0,ku69}_crosswind_*` | same, `--airports K74V,K4V0,KU69` | not scheduled yet (brc-data-ops backlog O23) | `forecasts` |
 | `forecast_nbm_airports_*` | `scripts/export_nbm_airports.py` | not scheduled yet (O24) | `forecasts` |
+| `forecast_refs_airports_*` | `scripts/export_refs_airports.py` (env `brc-tools-2026-11`) | not scheduled yet (O25, a Slurm job) | `forecasts` |
 | `forecast_hrrr_surface_layers_*` | `scripts/export_hrrr_surface_layers.py` | `run_hrrr_surface_push.sh` | `forecasts` |
 | `forecast_hrrr_waypoints_*` | `scripts/export_hrrr_waypoint_forecast.py` | `run_hrrr_waypoint_push.sh` | `forecasts` |
 | `forecast_hrrr_points48_*` | same, `--max-fxx 48` | `run_hrrr_points48_push.sh` | `forecasts` |
