@@ -228,13 +228,22 @@ def test_exporter_exits_1_and_writes_nothing_when_the_build_fails(exporter, monk
     assert list(tmp_path.iterdir()) == []
 
 
-def test_exporter_asks_for_the_newest_run_whose_f60_is_up(exporter, monkeypatch):
-    asked = {}
+@pytest.mark.parametrize("complete, want_hour", [({18}, 18), ({12}, 12), (set(), 6)])
+def test_exporter_takes_the_newest_run_whose_f60_is_up(exporter, monkeypatch, complete, want_hour):
+    """latest_init's own answer is not probed: a run whose f60 is not up yet is stepped past."""
+    asked, probes = {}, []
 
     def fake_latest(self, now=None, *, max_fxx=None, product=None):
         asked.update(model=self.model, max_fxx=max_fxx, product=product)
         return dt.datetime(2026, 12, 8, 18, tzinfo=dt.timezone.utc)
 
+    def fake_published(self, init, fxx, product=None):
+        probes.append((init.hour, fxx, product))
+        return init.hour in complete
+
     monkeypatch.setattr(NWPSource, "latest_init", fake_latest)
-    assert exporter._resolve_init(None) == dt.datetime(2026, 12, 8, 18)  # naive UTC
+    monkeypatch.setattr(NWPSource, "is_published", fake_published)
+    assert exporter._resolve_init(None) == dt.datetime(2026, 12, 8, want_hour)  # naive UTC
     assert asked == {"model": "refs", "max_fxx": 60, "product": "prob"}
+    assert probes[0] == (18, 60, "prob") and len(probes) <= 2
+    assert exporter._resolve_init("2026-12-08 12") == dt.datetime(2026, 12, 8, 12)

@@ -52,16 +52,26 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _resolve_init(arg: str | None) -> dt.datetime:
-    """Naive UTC, as Herbie wants it."""
+def _resolve_init(arg: str | None, source: NWPSource | None = None) -> dt.datetime:
+    """The run asked for, else the newest whose last lead is on AWS. Naive UTC, as Herbie
+    wants it.
+
+    ``latest_init`` hands back its fixed rule's run (4 h after init) without probing it,
+    and f60 has been seen up to 3 h 42 min after init: so that run is probed here, and
+    the one before it is taken when it is not complete (two steps back at most). A run
+    started on too early would be sent once with its last leads null.
+    """
     if arg:
         return dt.datetime.strptime(arg, "%Y-%m-%d %H")
-    return (
-        NWPSource(refs_airports.MODEL)
-        .latest_init(max_fxx=LAST_LEAD, product=refs_airports.PRODUCT)
-        .astimezone(dt.timezone.utc)
-        .replace(tzinfo=None)
-    )
+    src = source or NWPSource(refs_airports.MODEL)
+    init = src.latest_init(max_fxx=LAST_LEAD, product=refs_airports.PRODUCT)
+    cycle = dt.timedelta(hours=src.init_cadence_hours)
+    for _ in range(2):
+        if src.is_published(init, LAST_LEAD, refs_airports.PRODUCT):
+            break
+        LOG.info("REFS %s is not complete yet; trying the run before", init.strftime("%Y-%m-%d %HZ"))
+        init -= cycle
+    return init.astimezone(dt.timezone.utc).replace(tzinfo=None)
 
 
 def main(argv: list[str] | None = None) -> int:
