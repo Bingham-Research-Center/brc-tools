@@ -105,7 +105,8 @@ if __name__ == "__main__":
     send_json = True
     if send_json:
         API_KEY, server_urls = load_config_urls()
-        print(f"Using API key {API_KEY[:5]}... and {len(server_urls)} URL(s): "
+        # No part of the key is printed: this goes to ~/logs/obs.log every 5 minutes.
+        print(f"Using {len(server_urls)} URL(s): "
               f"primary={server_urls[0]}"
               + (f", mirrors={server_urls[1:]}" if len(server_urls) > 1 else ""))
 
