@@ -198,6 +198,31 @@ A `sky` layer carries only FEW, SCT, BKN, OVC, VV, CLR or SKC. A failed TAF requ
 never sent. The website's `chpc_uploader.py --validate-only` cannot check this file: it holds
 `observations` to the station feed's array schema.
 
+**`ozone_week_*`** — `POST /api/upload/observations`, filename
+`ozone_week_<YYYYMMDD_HHMMZ>.json`, stamped with the time of the run (manifest 2.13.0,
+`observations.products.ozone_week`; website ask P40). Each ozone station's hourly readings
+for 175 hours: the week ending at the newest hour any station has a reading for, and the 7
+hours before it, so the page has an 8-hour mean for every hour of the week. About 14 kB.
+```jsonc
+{ "product": "ozone_week", "generated_at": "Z", "source": "Synoptic time series",
+  "units": { "ozone": "ppb" },
+  "hours": ["2026-12-10T20:00:00Z", .., "2026-12-18T02:00:00Z"],   // 175, oldest first, none skipped
+  "stations": [ { "stid": "QRS", "name": "Roosevelt",
+                  "ozone": [31.0, null, 29.0, ..] } ] }             // one per hour; null: no reading
+```
+The stations are those of the map's set (`obs_map_stids`) with a reading in the window, so
+their number is not fixed. A reading goes in the slot of the UTC hour its time falls in, as
+the monitor reported it: nothing is filled in, interpolated or averaged, and Synoptic's QC
+flag is not applied (the station feed does not apply it either). Synoptic sends a row per
+sensor and the second ozone sensor is null at most sites: a null never fills or empties an
+hour, and where two sensors have a value the lower-numbered one is sent.
+The series is kept between runs (`--state-dir`, default `~/basinwx-data/ozone-week`): a run
+asks Synoptic for the last 6 h and adds them, so a late reading fills its hour; a first run,
+a lost or unreadable copy, one last filled more than 5 h ago, or `--backfill` asks for the
+whole window and rebuilds it. A failed request, or an answer with no reading, writes and
+sends nothing (exit 1). As for `airport_wx`, `chpc_uploader.py --validate-only` cannot check
+this file: validate it against the manifest's `ozone_week` schema.
+
 **`forecast_hrrr_surface_layers_*`** — `POST /api/upload/forecasts`,
 filename `forecast_hrrr_surface_layers_<YYYYMMDD_HHMMZ>.json`. **Schema already
 pinned** at website `DATA_MANIFEST.json:487`; `product_type` enum is
@@ -270,6 +295,7 @@ are often one run apart and must not be required to match.
 | `forecast_hrrr_points48_*` | same, `--max-fxx 48` | `run_hrrr_points48_push.sh` | `forecasts` |
 | observations + metadata | `brc_tools/download/get_map_obs.py` | *(direct crontab entry)* | `observations`, `metadata` |
 | `airport_wx_*` | `scripts/export_airport_wx.py` | not scheduled yet (O26) | `observations` |
+| `ozone_week_*` | `scripts/export_ozone_week.py` | `run_ozone_week_push.sh` (O33) | `observations` |
 
 **Waypoint file: names, routes, long runs.** What the point crons send since 2026-12-05
 (website 2.1.0 on both hosts, manifest 2.7.1):
