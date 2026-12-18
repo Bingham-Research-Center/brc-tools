@@ -366,6 +366,13 @@ Generic metadata conversion returns SI elevations while retaining original metad
 `brc_tools.obs.units.convert` uses declared units and returns explicit unsupported
 unit status. It never guesses pressure units from values.
 
+`brc_tools.obs.ozone_week` holds the BasinWX 7-day ozone file's method, with no network:
+`OzoneSeries.merge(readings, now)` puts each `Reading` in the UTC hour it falls in (a null
+never fills or empties an hour; the lowest-numbered sensor wins), `payload(now)` is the
+`ozone_week` file for the 175 hours ending at the newest reading, and `save`/`load` keep
+the series between runs. Entry point: `scripts/export_ozone_week.py`
+(`docs/WEBSITE-INTEGRATION.md`).
+
 `brc_tools.obs.budget.Budget` is for a dedicated, single-threaded subprocess. Its
 transport context wraps the libraries' existing Requests transport, including
 SynopticPy's import-time token check. It carries a named **tier**: `pilot` (default;
