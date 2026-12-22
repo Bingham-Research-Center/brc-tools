@@ -531,8 +531,14 @@ def _index_filename(model: str = DEFAULT_MODEL) -> str:
 
 
 def _write_json(payload: dict[str, object], path: Path) -> None:
+    """Write ``payload`` as compact JSON: no indent, no space after a comma or colon.
+
+    A run file is nearly all numbers, and indented it spends a line on each: an 85-hour
+    RRFS run is about 12 MB that way, over the website's 10 MB upload limit, and under
+    5 MB compact. The website reads either (its ask P43).
+    """
     with path.open("w", encoding="utf-8") as handle:
-        json.dump(payload, handle, indent=2, allow_nan=False)
+        json.dump(payload, handle, separators=(",", ":"), allow_nan=False)
 
 
 def _ensure_utc(value: dt.datetime) -> dt.datetime:

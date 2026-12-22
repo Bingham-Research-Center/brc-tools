@@ -283,3 +283,24 @@ def test_unrotated_winds_claim_no_frame():
     assert "frame" not in payload["variables"]["wind_u_10m_ms"]
     assert "frame" not in payload["variables"]["wind_v_10m_ms"]
     assert "frame" not in FIELD_SPECS["wind_u_10m_ms"]  # the shared spec is not written to
+
+
+# --- compact files, long runs and the index (website P43) -----------------------
+
+
+def test_files_are_written_as_compact_json(tmp_path):
+    import json
+
+    from brc_tools.nwp.basinwx import _write_json
+
+    payload = build_surface_payload(
+        prepare_surface_dataset(_sample_raw_dataset()),
+        init_time=dt.datetime(2026, 4, 16, 0, tzinfo=dt.timezone.utc), stride=1,
+    )
+    path = tmp_path / "run.json"
+    _write_json(payload, path)
+
+    text = path.read_text()
+    assert "\n" not in text and ", " not in text and '": ' not in text
+    assert json.loads(text) == json.loads(json.dumps(payload))
+    assert len(text) < len(json.dumps(payload, indent=2))

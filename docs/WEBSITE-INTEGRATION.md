@@ -230,8 +230,9 @@ pinned** at website `DATA_MANIFEST.json:487`; `product_type` enum is
 fields the file carries the manifest's four `optionalFields` (website ask P12):
 `wind_gust_10m_ms`, `snow_depth_mm`, `cloud_cover_pct`, `rh_2m_pct`. The map draws each
 one it finds under that exact name and unit, so one whose GRIB message the fetch did not
-return is left out of the file, never sent as nulls. A run is about 2.8 MB with them
-(1.5 MB before), under both body limits (nginx 32 MB, multer 10 MB). The two wind entries
+return is left out of the file, never sent as nulls. Run files are written compact (no indent,
+no spaces): a 19-hour run is about 1.1 MB (2.8 MB indented, as they were until 2026-12-22),
+under both body limits (nginx 32 MB, multer 10 MB). The two wind entries
 in `variables` carry `frame: "earth"` (website ask P26; in the manifest since 2.5.0): the
 components point to true east and north. The key is written only when the arrays carry the
 mark `rotate_winds_to_earth` leaves, so a file can never claim a rotation that did not run.
