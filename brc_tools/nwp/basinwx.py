@@ -283,14 +283,31 @@ def export_latest_surface_layers(
     upload_bucket: str = DEFAULT_UPLOAD_BUCKET,
     server_url: str | None = None,
     model: str = DEFAULT_MODEL,
+    index_runs: int | None = None,
 ) -> list[Path]:
     """Export the latest surface layers of ``model`` and a run index file.
 
     Files are named ``forecast_<model>_surface_layers_*``, so each model keeps its own
     run files and its own index on the receiving side.
+
+    A run is exported under one name whatever its length, so a model with long runs
+    (RRFS's 00/06/12/18Z runs, to f84) can be exported twice: to f18 when that is up,
+    and again to f84. Two rules keep the second export's work:
+
+    - A run whose file in ``output_dir`` already goes past ``max_fxx`` is not fetched
+      again. The file is kept, listed and sent as it is. Without this, an export to
+      f18 that falls back a cycle would put 19 hours where 85 were.
+    - A run whose ``max_fxx`` file is not on AWS is refused (RuntimeError) before
+      anything is written: ``latest_init`` can hand back a run it did not probe.
+    - ``index_runs`` is how many runs the index lists: this export's, then the newest of
+      those the index in ``output_dir`` already lists, whose files are still there.
+      The default lists this export's runs alone, and then the long run leaves the
+      index as soon as the next run is exported.
     """
     if model not in SURFACE_EXPORT_MODELS:
         raise ValueError(f"model must be one of {SURFACE_EXPORT_MODELS}, got {model!r}")
+    if index_runs is not None and index_runs < 1:
+        raise ValueError(f"index_runs must be 1 or more, got {index_runs}")
     output_root = Path(output_dir).expanduser()
     output_root.mkdir(parents=True, exist_ok=True)
 
@@ -300,38 +317,46 @@ def export_latest_surface_layers(
     index_entries: list[dict[str, object]] = []
 
     for init_time in latest_init_times(run_count, source=src, max_fxx=max_fxx):
-        LOG.info("Fetching %s surface layers for %s", model.upper(),
-                 init_time.strftime("%Y-%m-%d %HZ"))
-        raw = fetch_surface_dataset(
-            init_time,
-            forecast_hours=forecast_hours,
-            region=region,
-            source=src,
-        )
-        prepared = prepare_surface_dataset(raw, init_time=init_time)
-        reduced = downsample_surface_dataset(prepared, stride=stride)
-        payload = build_surface_payload(
-            reduced,
-            init_time=init_time,
-            region=region,
-            stride=stride,
-            model=model,
-        )
-
         output_path = output_root / _surface_filename(init_time, model)
-        _write_json(payload, output_path)
+        entry = _longer_run_entry(output_path, max_fxx)
+        if entry is not None:
+            LOG.info("Keeping %s: it goes to f%03d, past the f%03d asked for",
+                     output_path.name, max(entry["forecast_hours"]), max_fxx)
+        else:
+            # latest_init hands back its last candidate unprobed, and a fetch leaves a
+            # missing message as NaN: a run whose last hour is not up would go out
+            # half empty under its final name.
+            if not src.is_published(init_time, max_fxx):
+                raise RuntimeError(
+                    f"{model.upper()} {init_time:%Y-%m-%d %HZ} f{max_fxx:03d} is not on AWS: "
+                    "nothing written or sent"
+                )
+            LOG.info("Fetching %s surface layers for %s", model.upper(),
+                     init_time.strftime("%Y-%m-%d %HZ"))
+            raw = fetch_surface_dataset(
+                init_time,
+                forecast_hours=forecast_hours,
+                region=region,
+                source=src,
+            )
+            prepared = prepare_surface_dataset(raw, init_time=init_time)
+            reduced = downsample_surface_dataset(prepared, stride=stride)
+            payload = build_surface_payload(
+                reduced,
+                init_time=init_time,
+                region=region,
+                stride=stride,
+                model=model,
+            )
+            _write_json(payload, output_path)
+            entry = _index_entry(output_path.name, payload)
         written_paths.append(output_path)
-        index_entries.append(
-            {
-                "filename": output_path.name,
-                "init_time": payload["init_time"],
-                "forecast_hours": payload["forecast_hours"],
-                "valid_times": payload["valid_times"],
-            }
-        )
+        index_entries.append(entry)
 
-    index_entries.sort(key=lambda entry: entry["init_time"], reverse=True)
     index_path = output_root / _index_filename(model)
+    if index_runs is not None:
+        index_entries = _with_earlier_runs(index_entries, index_path, model, index_runs)
+    index_entries.sort(key=lambda entry: entry["init_time"], reverse=True)
     _write_json(build_surface_index(index_entries, model=model), index_path)
     written_paths.append(index_path)
 
@@ -388,6 +413,15 @@ def parse_args() -> argparse.Namespace:
         help=f"Number of latest runs to export (default: {DEFAULT_RUN_COUNT})",
     )
     parser.add_argument(
+        "--index-runs",
+        type=int,
+        default=None,
+        help=(
+            "How many runs the index lists: this export's, then the newest of those the "
+            "index in --output-dir already lists (default: this export's runs alone)"
+        ),
+    )
+    parser.add_argument(
         "--stride",
         type=int,
         default=DEFAULT_STRIDE,
@@ -431,6 +465,7 @@ def main() -> int:
             upload_bucket=args.upload_bucket,
             server_url=args.server_url,
             model=args.model,
+            index_runs=args.index_runs,
         )
     except Exception as exc:
         LOG.error("%s surface export failed: %s", args.model.upper(), exc)
@@ -530,9 +565,74 @@ def _index_filename(model: str = DEFAULT_MODEL) -> str:
     return f"forecast_{model}_surface_layers_index.json"
 
 
+def _index_entry(filename: str, payload: dict[str, object]) -> dict[str, object]:
+    """What the index says of one run file."""
+    return {
+        "filename": filename,
+        "init_time": payload["init_time"],
+        "forecast_hours": payload["forecast_hours"],
+        "valid_times": payload["valid_times"],
+    }
+
+
+def _read_json(path: Path) -> dict[str, object] | None:
+    """The JSON object in ``path``, or None when it is absent, cut short or not an object."""
+    try:
+        with path.open(encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _longer_run_entry(path: Path, max_fxx: int) -> dict[str, object] | None:
+    """The index entry of the run file at ``path`` when it goes past ``max_fxx``, else None."""
+    payload = _read_json(path)
+    if payload is None:
+        return None
+    hours = payload.get("forecast_hours")
+    if not isinstance(hours, list) or not hours or not all(isinstance(h, int) for h in hours):
+        return None
+    if max(hours) <= max_fxx or not all(key in payload for key in ("init_time", "valid_times")):
+        return None
+    return _index_entry(path.name, payload)
+
+
+def _with_earlier_runs(
+    entries: list[dict[str, object]], index_path: Path, model: str, count: int
+) -> list[dict[str, object]]:
+    """``entries``, then the newest runs the index at ``index_path`` lists, ``count`` in all.
+
+    An earlier run is carried over only when its file is of this model, is not one of
+    ``entries`` and is still beside the index. This export's runs are never dropped.
+    """
+    earlier = (_read_json(index_path) or {}).get("runs")
+    if not isinstance(earlier, list):
+        return entries
+    prefix = f"forecast_{model}_surface_layers_"
+    written = {entry["filename"] for entry in entries}
+    carried = [
+        run for run in earlier
+        if isinstance(run, dict)
+        and isinstance(run.get("filename"), str)
+        and isinstance(run.get("init_time"), str)
+        and run["filename"].startswith(prefix)
+        and run["filename"] not in written
+        and (index_path.parent / run["filename"]).is_file()
+    ]
+    carried.sort(key=lambda run: run["init_time"], reverse=True)
+    return entries + carried[:max(count - len(entries), 0)]
+
+
 def _write_json(payload: dict[str, object], path: Path) -> None:
+    """Write ``payload`` as compact JSON: no indent, no space after a comma or colon.
+
+    A run file is nearly all numbers, and indented it spends a line on each: an 85-hour
+    RRFS run is about 12 MB that way, over the website's 10 MB upload limit, and under
+    5 MB compact. The website reads either (its ask P43).
+    """
     with path.open("w", encoding="utf-8") as handle:
-        json.dump(payload, handle, indent=2, allow_nan=False)
+        json.dump(payload, handle, separators=(",", ":"), allow_nan=False)
 
 
 def _ensure_utc(value: dt.datetime) -> dt.datetime:
