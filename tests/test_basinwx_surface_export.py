@@ -304,3 +304,136 @@ def test_files_are_written_as_compact_json(tmp_path):
     assert "\n" not in text and ", " not in text and '": ' not in text
     assert json.loads(text) == json.loads(json.dumps(payload))
     assert len(text) < len(json.dumps(payload, indent=2))
+
+
+def _raw_run(init: dt.datetime, max_fxx: int) -> xr.Dataset:
+    """A raw fetch of one run, f000 to ``max_fxx``, on the sample's 2 x 3 grid."""
+    start = np.datetime64(init.replace(tzinfo=None), "s")
+    times = start + np.arange(max_fxx + 1) * np.timedelta64(1, "h")
+    sample = _sample_raw_dataset()
+    shape = (max_fxx + 1, 2, 3)
+    dims = ("time", "y", "x")
+    return xr.Dataset(
+        coords={"time": times, "y": [0, 1], "x": [0, 1, 2],
+                "latitude": sample["latitude"], "longitude": sample["longitude"]},
+        data_vars={
+            "temp_2m": (dims, np.full(shape, 274.15)),
+            "wind_u_10m": (dims, np.full(shape, 3.4)),
+            "wind_v_10m": (dims, np.full(shape, -1.2)),
+            "precip_1hr": (dims, np.zeros(shape)),
+            "snowfall_1hr": (dims, np.zeros(shape)),
+            "categorical_rain": (dims, np.zeros(shape)),
+        },
+    )
+
+
+def _export(monkeypatch, tmp_path, init_hour: int, max_fxx: int, published: bool = True, **kwargs):
+    """Run the RRFS export for one init of 2026-12-22 with the fetch faked.
+
+    Returns (paths written, the index, how many runs were fetched).
+    """
+    import json
+
+    from brc_tools.nwp import basinwx
+
+    init = dt.datetime(2026, 12, 22, init_hour, tzinfo=dt.timezone.utc)
+    fetched = []
+
+    def fake_fetch(init_time, *, forecast_hours, region, source):
+        fetched.append(init_time)
+        return _raw_run(init_time, max(forecast_hours))
+
+    monkeypatch.setattr(basinwx, "latest_init_times", lambda count, **_: [init])
+    monkeypatch.setattr(basinwx, "fetch_surface_dataset", fake_fetch)
+    monkeypatch.setattr(basinwx.NWPSource, "is_published", lambda self, init, fxx, product=None: published)
+    paths = basinwx.export_latest_surface_layers(
+        output_dir=tmp_path, model="rrfs", run_count=1, max_fxx=max_fxx, **kwargs)
+    index = json.loads((tmp_path / "forecast_rrfs_surface_layers_index.json").read_text())
+    return paths, index, len(fetched)
+
+
+def test_a_longer_run_on_disk_is_kept_not_shrunk(monkeypatch, tmp_path):
+    import json
+
+    _export(monkeypatch, tmp_path, 12, 8)                       # the long export
+    paths, index, fetched = _export(monkeypatch, tmp_path, 12, 3)  # a short one falls back to it
+
+    assert fetched == 0
+    run_file = tmp_path / "forecast_rrfs_surface_layers_20261222_1200Z.json"
+    assert json.loads(run_file.read_text())["forecast_hours"] == list(range(9))
+    assert index["runs"][0]["forecast_hours"] == list(range(9))
+    assert len(index["runs"][0]["valid_times"]) == 9
+    # Still in the bundle, ahead of the index, so a host that missed it gets it again.
+    assert paths == [run_file, tmp_path / "forecast_rrfs_surface_layers_index.json"]
+
+
+def test_a_run_of_the_same_length_or_shorter_is_fetched_again(monkeypatch, tmp_path):
+    _export(monkeypatch, tmp_path, 12, 3)
+    assert _export(monkeypatch, tmp_path, 12, 3)[2] == 1
+    _, index, fetched = _export(monkeypatch, tmp_path, 12, 8)
+    assert fetched == 1
+    assert index["runs"][0]["forecast_hours"] == list(range(9))
+
+
+def test_a_run_file_cut_short_is_fetched_again(monkeypatch, tmp_path):
+    (tmp_path / "forecast_rrfs_surface_layers_20261222_1200Z.json").write_text(
+        '{"model":"rrfs","forecast_hours":[0,1,2,3,4,5,6,7,8')
+    assert _export(monkeypatch, tmp_path, 12, 3)[2] == 1
+
+
+def test_the_index_lists_this_exports_runs_alone_by_default(monkeypatch, tmp_path):
+    _export(monkeypatch, tmp_path, 9, 3)
+    _, index, _ = _export(monkeypatch, tmp_path, 12, 3)
+    assert [run["init_time"] for run in index["runs"]] == ["2026-12-22T12:00:00Z"]
+
+
+def test_index_runs_keeps_the_newest_earlier_runs(monkeypatch, tmp_path):
+    for hour in (3, 6, 9):
+        _export(monkeypatch, tmp_path, hour, 3, index_runs=3)
+    _export(monkeypatch, tmp_path, 6, 8, index_runs=3)          # 06Z again, as a long run
+    _, index, _ = _export(monkeypatch, tmp_path, 12, 3, index_runs=3)
+
+    assert [run["init_time"][11:13] for run in index["runs"]] == ["12", "09", "06"]
+    assert [max(run["forecast_hours"]) for run in index["runs"]] == [3, 3, 8]
+    assert len({run["filename"] for run in index["runs"]}) == 3
+
+
+def test_index_runs_drops_a_run_whose_file_is_gone_or_is_another_models(monkeypatch, tmp_path):
+    import json
+
+    _export(monkeypatch, tmp_path, 6, 3, index_runs=3)
+    _export(monkeypatch, tmp_path, 9, 3, index_runs=3)
+    (tmp_path / "forecast_rrfs_surface_layers_20261222_0600Z.json").unlink()
+    index_path = tmp_path / "forecast_rrfs_surface_layers_index.json"
+    listed = json.loads(index_path.read_text())
+    listed["runs"].append({"filename": "forecast_hrrr_surface_layers_20261222_1100Z.json",
+                           "init_time": "2026-12-22T11:00:00Z"})
+    (tmp_path / "forecast_hrrr_surface_layers_20261222_1100Z.json").write_text("{}")
+    index_path.write_text(json.dumps(listed))
+
+    _, index, _ = _export(monkeypatch, tmp_path, 12, 3, index_runs=3)
+    assert [run["init_time"][11:13] for run in index["runs"]] == ["12", "09"]
+
+
+def test_a_run_whose_last_hour_is_not_published_is_refused_and_nothing_is_written(
+        monkeypatch, tmp_path):
+    import pytest
+
+    _export(monkeypatch, tmp_path, 9, 3)
+    before = sorted(path.name for path in tmp_path.iterdir())
+    index_before = (tmp_path / "forecast_rrfs_surface_layers_index.json").read_text()
+
+    with pytest.raises(RuntimeError, match="RRFS 2026-12-22 12Z f084 is not on AWS"):
+        _export(monkeypatch, tmp_path, 12, 84, published=False)
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == before
+    assert (tmp_path / "forecast_rrfs_surface_layers_index.json").read_text() == index_before
+
+
+def test_index_runs_below_one_is_refused(tmp_path):
+    import pytest
+
+    from brc_tools.nwp.basinwx import export_latest_surface_layers
+
+    with pytest.raises(ValueError, match="index_runs must be 1 or more"):
+        export_latest_surface_layers(output_dir=tmp_path, model="rrfs", index_runs=0)

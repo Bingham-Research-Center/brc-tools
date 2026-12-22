@@ -315,13 +315,24 @@ are often one run apart and must not be required to match.
   file as the hourly town forecast, so the exporter refuses to upload a long run under that
   name. f48 reaches S3 105–117 min after init (2026-12-04).
 
-**RRFS draft (dev-only, hand-run, no cron).** `export_hrrr_surface_layers.py --model rrfs`
-writes the same schema with `"model": "rrfs"` to `forecast_rrfs_surface_layers_<init>.json`
-and `forecast_rrfs_surface_layers_index.json`. One run (init 2026-11-21 00Z, f00–f18) was
-uploaded by hand to `https://www.basinwx.dev` on 2026-11-21; nothing on the site reads those
-names, and they are not in `DATA_MANIFEST.json`. It needs env `brc-tools-2026-11`. Do not
-schedule it or send it to `.com` before the manifest lists it (brc-data-ops
-`docs/OPS-BACKLOG.md`, O9).
+**RRFS (`.dev` only; website ask P43, manifest `rrfs_surface_layers`).**
+`export_hrrr_surface_layers.py --model rrfs` writes the same schema with `"model": "rrfs"` to
+`forecast_rrfs_surface_layers_<init>.json` and `forecast_rrfs_surface_layers_index.json`. It
+needs env `brc-tools-2026-11`. RRFS has hourly files for its 00/03/…/21Z runs to f18, and for
+the 00/06/12/18Z runs to f84, so a long run is exported twice under one name: with the default
+`--max-fxx 18` when f18 is up, and again with `--max-fxx 84`. Three rules follow:
+
+- A run whose `--max-fxx` file is not on AWS is refused (exit 1) before anything is written.
+- A run whose file in `--output-dir` already goes past `--max-fxx` is not fetched again: the
+  longer file is kept, listed and sent as it is. So an f18 export that steps back a cycle
+  cannot put 19 hours where 85 were.
+- `--index-runs N` makes the index list N runs: this export's, then the newest of those the
+  index in `--output-dir` already lists. Without it the index lists this export's runs alone
+  (HRRR's hourly job), and a long run would leave the website's picker at the next export.
+
+An 85-hour run is 4.8 MB (12.1 MB when the files were indented), peaks at 7.0 GB of memory
+and takes 4½ min; a 19-hour run is 1.1 MB, 2.1 GB and about a minute (notch137, 2026-12-22).
+The schedule and the pin to `.dev` are brc-data-ops' (`docs/OPS-BACKLOG.md`, O9).
 
 `run_hrrr_waypoint_push.sh` is **not** the road-forecast job — it emits a
 different product into `forecasts`. Easy to conflate; don't.
