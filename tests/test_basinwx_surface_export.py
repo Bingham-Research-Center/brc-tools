@@ -437,3 +437,45 @@ def test_index_runs_below_one_is_refused(tmp_path):
 
     with pytest.raises(ValueError, match="index_runs must be 1 or more"):
         export_latest_surface_layers(output_dir=tmp_path, model="rrfs", index_runs=0)
+
+
+def _failing_upload(monkeypatch):
+    """Make the upload fail on the primary, as FanoutSession.finish does."""
+    from brc_tools.download import push_data
+
+    def refuse(urls, fpaths, bucket, api_key):
+        raise push_data.UploadIncomplete("Primary upload failed; bundle abandoned")
+
+    monkeypatch.setattr(push_data, "load_config_urls", lambda: ("0" * 32, ["https://primary.test"]))
+    monkeypatch.setattr(push_data, "send_bundle_to_all", refuse)
+
+
+def test_a_failed_upload_puts_the_earlier_index_back(monkeypatch, tmp_path):
+    import pytest
+
+    from brc_tools.download import push_data
+
+    _export(monkeypatch, tmp_path, 6, 3, index_runs=3)
+    index_path = tmp_path / "forecast_rrfs_surface_layers_index.json"
+    index_before = index_path.read_bytes()
+
+    _failing_upload(monkeypatch)
+    with pytest.raises(push_data.UploadIncomplete):
+        _export(monkeypatch, tmp_path, 9, 3, index_runs=3, upload=True)
+    assert index_path.read_bytes() == index_before
+
+    # The next export does not carry the run the primary never got.
+    monkeypatch.undo()
+    _, index, _ = _export(monkeypatch, tmp_path, 12, 3, index_runs=3)
+    assert [run["init_time"][11:13] for run in index["runs"]] == ["12", "06"]
+
+
+def test_a_failed_first_upload_leaves_no_index(monkeypatch, tmp_path):
+    import pytest
+
+    from brc_tools.download import push_data
+
+    _failing_upload(monkeypatch)
+    with pytest.raises(push_data.UploadIncomplete):
+        _export(monkeypatch, tmp_path, 9, 3, index_runs=3, upload=True)
+    assert not (tmp_path / "forecast_rrfs_surface_layers_index.json").exists()
