@@ -303,6 +303,8 @@ def export_latest_surface_layers(
       those the index in ``output_dir`` already lists, whose files are still there.
       The default lists this export's runs alone, and then the long run leaves the
       index as soon as the next run is exported.
+    - When the upload fails on the primary, the index in ``output_dir`` is put back as it
+      was, so a run the primary never got is not carried into a later index.
     """
     if model not in SURFACE_EXPORT_MODELS:
         raise ValueError(f"model must be one of {SURFACE_EXPORT_MODELS}, got {model!r}")
@@ -354,6 +356,7 @@ def export_latest_surface_layers(
         index_entries.append(entry)
 
     index_path = output_root / _index_filename(model)
+    earlier_index = index_path.read_bytes() if index_path.is_file() else None
     if index_runs is not None:
         index_entries = _with_earlier_runs(index_entries, index_path, model, index_runs)
     index_entries.sort(key=lambda entry: entry["init_time"], reverse=True)
@@ -369,8 +372,18 @@ def export_latest_surface_layers(
         # written_paths ends with the index, and send_bundle_to_all drops any
         # host that already failed a run file -- so a host never gets an index
         # advertising run files it rejected.
-        send_bundle_to_all(urls, [str(p) for p in written_paths],
-                           upload_bucket, api_key)
+        try:
+            send_bundle_to_all(urls, [str(p) for p in written_paths],
+                               upload_bucket, api_key)
+        except Exception:
+            # The primary missed a file and keeps the index it had. The one just written
+            # lists a run that host never got, and the next export would carry that run
+            # into its own index (index_runs): put the earlier index back.
+            if earlier_index is None:
+                index_path.unlink(missing_ok=True)
+            else:
+                index_path.write_bytes(earlier_index)
+            raise
 
     return written_paths
 
